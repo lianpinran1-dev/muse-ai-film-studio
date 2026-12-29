@@ -3,6 +3,10 @@
 > AI 短片创作工作台：无限画布组织分镜，3D 摄影棚预演机位。
 > An open-source toolkit for planning AI short films — storyboard on an infinite canvas, rehearse camera moves in a 3D studio.
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Online Demo](https://img.shields.io/badge/demo-online-brightgreen.svg)](https://lianpinran1-dev.github.io/muse-ai-film-studio/)
+[![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-live-success.svg)](https://lianpinran1-dev.github.io/muse-ai-film-studio/)
+
 **在线试用：https://lianpinran1-dev.github.io/muse-ai-film-studio/**
 
 这是一个面向 AI 视频创作者的开源工具集，由两个可独立运行的 Web 应用组成。它们最初是在 [Muse](https://muse.ai) 里为真实短片项目搭建的创作空间，现整理为不依赖任何平台、打开浏览器即可使用的独立版本。
@@ -63,6 +67,16 @@ muse-ai-film-studio/
 ├── README.md
 └── LICENSE
 ```
+
+## 为什么做这个
+
+AI 视频生成越来越强，但「生成之前」的规划环节一直缺工具：分镜散落在文档和聊天记录里，机位全靠脑补，逐镜提示词没有统一格式，验收时无从对照。这套工具把导演的工作台搬进浏览器——先在画布上把每一镜想清楚，再在 3D 摄影棚里把机位预演一遍，最后导出结构化提示词任务包逐镜生成。
+
+## 路线图与贡献
+
+- 规划中的功能见 [docs/ROADMAP.md](docs/ROADMAP.md)
+- 更新记录见 [CHANGELOG.md](CHANGELOG.md)
+- 想参与开发？先看 [CONTRIBUTING.md](CONTRIBUTING.md)，两个应用都是单文件、无构建，改完刷新即可
 
 ## 说明
 
