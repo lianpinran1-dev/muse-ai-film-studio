@@ -1,0 +1,1337 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>无限画布 · AI 影视创作工作台</title>
+<meta name="description" content="开源的 LibTV 式无限画布：多画板、九类节点、脚本分镜、连线、时间线与提示词任务包导出。单文件、无依赖、数据保存在浏览器本地。">
+<style>
+  :root{
+    --bg:#0e1116; --bg2:#151a21; --panel:#1a2029; --panel2:#212936;
+    --border:#2b3442; --border2:#3a4658;
+    --text:#e8edf4; --muted:#94a3b8; --faint:#64748b;
+    --accent:#38bdf8; --accent2:#818cf8; --danger:#f87171; --ok:#34d399;
+    --radius:12px;
+    --shadow:0 10px 30px rgba(0,0,0,.45);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,-apple-system,"Segoe UI",sans-serif;
+    display:flex; flex-direction:column; overflow:hidden; font-size:14px;
+  }
+  button{font:inherit; color:inherit; background:none; border:none; cursor:pointer}
+  input,textarea,select{font:inherit; color:var(--text)}
+  ::-webkit-scrollbar{width:9px;height:9px}
+  ::-webkit-scrollbar-thumb{background:#334155;border-radius:6px}
+  ::-webkit-scrollbar-track{background:transparent}
+
+  /* ---------- 顶栏 ---------- */
+  header{
+    height:54px; flex:0 0 54px; display:flex; align-items:center; gap:12px;
+    padding:0 14px; background:var(--bg2); border-bottom:1px solid var(--border);
+    overflow-x:auto; overflow-y:hidden; white-space:nowrap; z-index:30;
+  }
+  .brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:15px;flex:0 0 auto}
+  .brand .logo{
+    width:28px;height:28px;border-radius:8px;flex:0 0 28px;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    display:flex;align-items:center;justify-content:center;color:#0b1220;font-size:15px;font-weight:900;
+  }
+  .brand small{display:block;font-weight:400;font-size:10.5px;color:var(--muted);letter-spacing:.04em}
+  #boardTabs{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;overflow-x:auto;padding:4px 2px}
+  .board-tab{
+    flex:0 0 auto;max-width:190px;overflow:hidden;text-overflow:ellipsis;
+    padding:6px 13px;border-radius:999px;border:1px solid var(--border);
+    background:var(--panel);color:var(--muted);font-size:13px;transition:.15s;
+  }
+  .board-tab:hover{color:var(--text);border-color:var(--border2)}
+  .board-tab.active{background:linear-gradient(135deg,rgba(56,189,248,.22),rgba(129,140,248,.22));color:var(--text);border-color:var(--accent)}
+  .head-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+  .btn{
+    padding:6px 11px;border-radius:8px;border:1px solid var(--border);
+    background:var(--panel);color:var(--text);font-size:12.5px;transition:.15s;flex:0 0 auto;
+  }
+  .btn:hover{border-color:var(--border2);background:var(--panel2)}
+  .btn.primary{border-color:var(--accent);color:var(--accent)}
+  .btn.danger:hover{border-color:var(--danger);color:var(--danger)}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .sep{width:1px;height:22px;background:var(--border);flex:0 0 1px;margin:0 2px}
+  #zoomLabel{min-width:46px;text-align:center;color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
+  #saveState{color:var(--faint);font-size:11.5px;flex:0 0 auto}
+
+  /* ---------- 主区域 ---------- */
+  #main{flex:1 1 auto;display:flex;min-height:0;position:relative}
+
+  /* 左侧节点面板 */
+  #palette{
+    flex:0 0 168px;background:var(--bg2);border-right:1px solid var(--border);
+    padding:14px 11px;overflow-y:auto;z-index:20;
+  }
+  #palette h3{margin:2px 4px 10px;font-size:11.5px;color:var(--muted);letter-spacing:.14em;font-weight:600}
+  .add-node{
+    display:flex;align-items:center;gap:9px;width:100%;text-align:left;
+    padding:8px 10px;margin-bottom:6px;border-radius:9px;
+    border:1px solid var(--border);background:var(--panel);font-size:13px;transition:.15s;
+  }
+  .add-node:hover{border-color:var(--border2);background:var(--panel2);transform:translateX(2px)}
+  .add-node .dot{width:10px;height:10px;border-radius:3px;flex:0 0 10px}
+  .add-node .plus{margin-left:auto;color:var(--faint);font-size:15px;line-height:1}
+  #palette .tips{margin-top:16px;padding:11px;border:1px dashed var(--border2);border-radius:10px;color:var(--muted);font-size:11.5px;line-height:1.85}
+  #palette .tips b{color:var(--text);font-weight:600}
+
+  /* 画布 */
+  #stage{flex:1 1 auto;position:relative;min-width:0;overflow:hidden;background:var(--bg)}
+  #viewport{position:absolute;inset:0;overflow:hidden;cursor:grab;touch-action:none;
+    background-image:radial-gradient(circle,#26303f 1.1px,transparent 1.2px);}
+  #viewport.panning{cursor:grabbing}
+  #viewport.connecting{cursor:crosshair}
+  #world{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0}
+  #edges{position:absolute;left:0;top:0;width:2px;height:2px;overflow:visible;pointer-events:none}
+  #edges path{pointer-events:stroke;fill:none}
+  #edges .edge-hit{stroke:transparent;cursor:pointer}
+  #edges .edge-line{stroke:#7dd3fc;opacity:.85;transition:opacity .15s}
+  #edges .edge-line:hover{opacity:1}
+  #edges .edge-line.selected{stroke:#fbbf24;opacity:1}
+  #edges .temp-line{stroke:#fbbf24;stroke-dasharray:7 6;opacity:.95;pointer-events:none}
+
+  /* 节点卡片 */
+  .node{
+    position:absolute;width:248px;border-radius:var(--radius);
+    background:linear-gradient(180deg,var(--panel2),var(--panel));
+    border:1px solid var(--border2);box-shadow:var(--shadow);
+    cursor:grab;user-select:none;-webkit-user-select:none;
+  }
+  .node:active{cursor:grabbing}
+  .node.selected{border-color:var(--accent);box-shadow:0 0 0 2px rgba(56,189,248,.45),var(--shadow)}
+  .node.connect-source{border-color:#fbbf24;box-shadow:0 0 0 2px rgba(251,191,36,.55),var(--shadow)}
+  .node.flash{animation:flash 1.1s ease}
+  @keyframes flash{0%,55%{box-shadow:0 0 0 4px rgba(251,191,36,.85),var(--shadow)}100%{box-shadow:var(--shadow)}}
+  .node-head{display:flex;align-items:center;gap:8px;padding:10px 12px 7px}
+  .node-type{
+    flex:0 0 auto;font-size:10.5px;font-weight:700;letter-spacing:.06em;
+    padding:2.5px 8px;border-radius:999px;color:#0b1220;
+  }
+  .node-title{flex:1 1 auto;min-width:0;font-weight:650;font-size:13.5px;line-height:1.35;
+    overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .node-del{flex:0 0 auto;width:22px;height:22px;border-radius:6px;color:var(--faint);font-size:15px;line-height:1;opacity:0;transition:.15s}
+  .node:hover .node-del{opacity:1}
+  .node-del:hover{color:var(--danger);background:rgba(248,113,113,.13)}
+  .node-body{padding:0 12px 11px;color:var(--muted);font-size:12px;line-height:1.65;
+    white-space:pre-wrap;word-break:break-word;max-height:118px;overflow:hidden;
+    -webkit-mask-image:linear-gradient(180deg,#000 78%,transparent);mask-image:linear-gradient(180deg,#000 78%,transparent)}
+  .node-body:empty{display:none}
+  .node-meta{display:flex;flex-wrap:wrap;gap:5px;padding:0 12px 11px}
+  .node-meta:empty{display:none}
+  .chip{font-size:10.5px;padding:2px 8px;border-radius:999px;border:1px solid var(--border2);color:var(--muted);background:rgba(255,255,255,.03)}
+  .chip.status{border:none;color:#0b1220;font-weight:700}
+  /* 端口：36px 热区，视觉小圆点 */
+  .port{
+    position:absolute;top:50%;width:36px;height:36px;margin-top:-18px;z-index:5;
+    display:flex;align-items:center;justify-content:center;cursor:crosshair;border-radius:50%;
+  }
+  .port-in{left:-18px}
+  .port-out{right:-18px}
+  .port::after{
+    content:"";width:13px;height:13px;border-radius:50%;
+    background:var(--bg2);border:2.5px solid #7dd3fc;transition:.15s;
+  }
+  .port:hover::after,.port.armed::after{width:17px;height:17px;background:#fbbf24;border-color:#fbbf24;box-shadow:0 0 0 5px rgba(251,191,36,.25)}
+
+  #emptyHint{
+    position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);
+    text-align:center;color:var(--faint);pointer-events:none;line-height:2;font-size:13.5px;display:none;
+  }
+  #emptyHint .big{font-size:34px}
+
+  /* 状态条 / 小地图 */
+  #statusBar{
+    position:absolute;left:14px;bottom:12px;z-index:15;max-width:min(560px,calc(100% - 260px));
+    display:flex;align-items:center;gap:10px;padding:7px 13px;border-radius:999px;
+    background:rgba(21,26,33,.92);border:1px solid var(--border);color:var(--muted);font-size:12px;
+    backdrop-filter:blur(6px);
+  }
+  #statusBar .warn{color:#fbbf24}
+  #deleteEdgeBtn{display:none;color:var(--danger);border:1px solid rgba(248,113,113,.5);border-radius:999px;padding:2px 10px;font-size:12px}
+  #deleteEdgeBtn:hover{background:rgba(248,113,113,.14)}
+  #minimapWrap{
+    position:absolute;right:14px;bottom:12px;z-index:15;width:208px;
+    background:rgba(21,26,33,.92);border:1px solid var(--border);border-radius:11px;padding:6px;
+    backdrop-filter:blur(6px);
+  }
+  #minimapWrap .mm-label{font-size:10px;color:var(--faint);letter-spacing:.12em;padding:1px 4px 4px}
+  #minimap{display:block;width:196px;height:128px;border-radius:7px;background:#0a0e13;cursor:pointer;touch-action:none}
+  #toast{
+    position:absolute;left:50%;top:16px;transform:translateX(-50%) translateY(-8px);z-index:40;
+    padding:8px 16px;border-radius:999px;background:rgba(21,26,33,.96);border:1px solid var(--accent);
+    color:var(--text);font-size:12.5px;opacity:0;pointer-events:none;transition:.25s;max-width:92%;
+    text-align:center;
+  }
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  /* 右侧编辑面板 */
+  #inspector{
+    flex:0 0 322px;background:var(--bg2);border-left:1px solid var(--border);
+    overflow-y:auto;padding:16px;z-index:20;
+  }
+  #inspector h2{margin:0 0 4px;font-size:15px}
+  #inspector .sub{color:var(--muted);font-size:12px;line-height:1.8;margin-bottom:14px}
+  .field{margin-bottom:12px}
+  .field label{display:block;font-size:11.5px;color:var(--muted);letter-spacing:.05em;margin-bottom:5px;font-weight:600}
+  .field input,.field textarea,.field select{
+    width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border);
+    background:var(--panel);outline:none;font-size:13px;line-height:1.55;resize:vertical;
+  }
+  .field input:focus,.field textarea:focus,.field select:focus{border-color:var(--accent)}
+  .field textarea{min-height:64px}
+  .field textarea.tall{min-height:104px}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .insp-type{display:inline-block;font-size:11px;font-weight:700;padding:3px 10px;border-radius:999px;color:#0b1220;margin-bottom:10px}
+  .insp-actions{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+  .divider{border:none;border-top:1px solid var(--border);margin:16px 0}
+  .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}
+  .stat{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:11px}
+  .stat .num{font-size:19px;font-weight:750}
+  .stat .lab{font-size:11px;color:var(--muted);margin-top:2px}
+
+  /* ---------- 底部时间线 ---------- */
+  #timeline{
+    flex:0 0 98px;background:var(--bg2);border-top:1px solid var(--border);
+    display:flex;align-items:stretch;z-index:25;
+  }
+  #timelineHead{
+    flex:0 0 148px;padding:12px 14px;border-right:1px solid var(--border);
+    display:flex;flex-direction:column;justify-content:center;gap:3px;
+  }
+  #timelineHead .t{font-weight:700;font-size:13px}
+  #timelineHead .d{color:var(--muted);font-size:11.5px;line-height:1.6}
+  #timelineHead .d b{color:var(--accent);font-variant-numeric:tabular-nums}
+  #timelineTrack{flex:1 1 auto;display:flex;align-items:center;gap:8px;overflow-x:auto;padding:12px 14px;min-width:0}
+  .clip{
+    flex:0 0 auto;height:66px;border-radius:10px;border:1px solid var(--border2);
+    background:linear-gradient(180deg,rgba(251,146,60,.20),rgba(251,146,60,.07));
+    padding:8px 11px;text-align:left;position:relative;overflow:hidden;transition:.15s;
+  }
+  .clip:hover{border-color:#fb923c}
+  .clip.selected{border-color:var(--accent);box-shadow:0 0 0 2px rgba(56,189,248,.45)}
+  .clip .c-shot{font-size:11px;font-weight:800;color:#fdba74;letter-spacing:.04em}
+  .clip .c-title{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0}
+  .clip .c-meta{font-size:10.5px;color:var(--muted);display:flex;align-items:center;gap:6px}
+  .clip .c-dot{width:8px;height:8px;border-radius:50%;flex:0 0 8px}
+  .timeline-empty{color:var(--faint);font-size:12.5px}
+
+  /* ---------- 响应式 ---------- */
+  @media (max-width:980px){
+    #palette{flex-basis:118px;padding:11px 8px}
+    #palette .tips{display:none}
+    #inspector{position:absolute;right:0;top:0;bottom:0;width:min(322px,88vw);
+      box-shadow:-14px 0 34px rgba(0,0,0,.5);transform:translateX(105%);transition:transform .25s}
+    #inspector.open{transform:translateX(0)}
+    #timelineHead{flex-basis:108px;padding:10px}
+    #statusBar{max-width:calc(100% - 28px);bottom:158px}
+    .brand small{display:none}
+  }
+  @media (max-width:640px){
+    #palette{flex-basis:52px}
+    .add-node{justify-content:center;padding:9px 4px}
+    .add-node .lab,.add-node .plus{display:none}
+    #palette h3{display:none}
+    #minimapWrap{display:none}
+    #statusBar{bottom:12px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="logo">∞</div>
+    <div>无限画布<small>AI 影视创作工作台</small></div>
+  </div>
+  <nav id="boardTabs" aria-label="画板列表"></nav>
+  <div class="head-actions">
+    <button class="btn primary" id="newBoardBtn" title="新建画板">＋ 画板</button>
+    <button class="btn" id="renameBoardBtn" title="重命名当前画板（也可双击画板标签）">重命名</button>
+    <button class="btn danger" id="deleteBoardBtn" title="删除当前画板">删除画板</button>
+    <span class="sep"></span>
+    <button class="btn" id="importBtn" title="导入画板 JSON（作为新画板加入）">导入 JSON</button>
+    <button class="btn" id="exportBtn" title="导出当前画板为 JSON 文件">导出 JSON</button>
+    <button class="btn primary" id="exportMdBtn" title="按时间线顺序汇总分镜，导出 Markdown 提示词任务包">导出提示词包 .md</button>
+    <span class="sep"></span>
+    <button class="btn" id="zoomOutBtn" title="缩小">−</button>
+    <span id="zoomLabel">100%</span>
+    <button class="btn" id="zoomInBtn" title="放大">＋</button>
+    <button class="btn" id="fitBtn" title="适配全部节点到视口">适配视图</button>
+    <span id="saveState" title="数据保存在浏览器 localStorage"></span>
+  </div>
+</header>
+
+<div id="main">
+  <aside id="palette">
+    <h3>添加节点</h3>
+    <div id="paletteBtns"></div>
+    <div class="tips">
+      <b>操作提示</b><br>
+      · 拖空白处平移，滚轮以鼠标为中心缩放<br>
+      · 按住节点左右圆点拖到另一节点即可连线；也可单击圆点，再单击目标节点<br>
+      · 从左侧输入口反向拉线同样可以<br>
+      · 单击连线可选中，Delete 删除<br>
+      · 双击画板标签重命名<br>
+      · 所有修改自动保存在本机浏览器
+    </div>
+  </aside>
+
+  <section id="stage">
+    <div id="viewport">
+      <div id="world">
+        <svg id="edges" aria-hidden="true"></svg>
+        <div id="nodes"></div>
+      </div>
+      <div id="emptyHint"><div class="big">🎬</div>画板是空的<br>从左侧添加第一个节点，开始搭建你的短片流水线</div>
+    </div>
+    <div id="toast" role="status"></div>
+    <div id="statusBar">
+      <span id="statusText">拖空白处平移 · 滚轮缩放 · 从节点圆点拉线连接</span>
+      <button id="deleteEdgeBtn">删除这条连线</button>
+    </div>
+    <div id="minimapWrap">
+      <div class="mm-label">小地图（点击 / 拖动跳转）</div>
+      <canvas id="minimap" width="392" height="256"></canvas>
+    </div>
+  </section>
+
+  <aside id="inspector"></aside>
+</div>
+
+<footer id="timeline">
+  <div id="timelineHead">
+    <div class="t">🎞 时间线</div>
+    <div class="d" id="timelineSummary">暂无分镜</div>
+  </div>
+  <div id="timelineTrack"></div>
+</footer>
+
+<input type="file" id="fileInput" accept=".json,application/json" hidden>
+<datalist id="cameraList">
+  <option value="固定机位"></option><option value="缓慢推镜"></option><option value="缓慢拉镜"></option>
+  <option value="横移跟拍"></option><option value="手持跟随"></option><option value="摇镜"></option>
+  <option value="升镜"></option><option value="降镜"></option><option value="环绕"></option><option value="航拍俯瞰"></option>
+</datalist>
+
+<script>
+"use strict";
+/* ============================================================
+   无限画布 · AI 影视创作工作台（单文件开源独立版）
+   - 无构建、无外部依赖、无 CDN；数据保存在浏览器 localStorage
+   - 多画板 / 九类节点 / 分镜结构化字段 / 连线 / 时间线 /
+     小地图 / JSON 导入导出 / Markdown 提示词任务包导出
+   ============================================================ */
+
+const STORAGE_KEY = "infinite-canvas-v1";
+
+const NODE_TYPES = {
+  text:       { label: "文本",     color: "#38bdf8", hint: "剧本、梗概、说明等文字内容" },
+  storyboard: { label: "脚本分镜", color: "#fb923c", hint: "单个镜头：镜号、时长、景别、运镜、提示词…" },
+  character:  { label: "角色",     color: "#f472b6", hint: "人物设定与形象一致性要求" },
+  scene:      { label: "场景关键帧", color: "#34d399", hint: "场景设定与关键帧画面描述" },
+  image:      { label: "图片",     color: "#a78bfa", hint: "参考图、定妆照、风格图（填写链接或说明）" },
+  video:      { label: "视频",     color: "#f87171", hint: "已生成的视频片段（填写链接或说明）" },
+  audio:      { label: "音频",     color: "#facc15", hint: "配音、音乐、环境声设计" },
+  prompt:     { label: "提示词",   color: "#22d3ee", hint: "汇总好的生成提示词" },
+  note:       { label: "备注",     color: "#94a3b8", hint: "随手记、待办、提醒" }
+};
+const SHOT_SIZES = ["远景", "全景", "中景", "近景", "特写", "大特写"];
+const STATUSES = ["待写提示词", "待生成", "生成中", "待验收", "通过", "需重做"];
+const STATUS_COLORS = {
+  "待写提示词": "#94a3b8", "待生成": "#38bdf8", "生成中": "#facc15",
+  "待验收": "#fb923c", "通过": "#34d399", "需重做": "#f87171"
+};
+const NODE_W = 248;
+
+/* ---------------- 工具函数 ---------------- */
+const $ = (sel) => document.querySelector(sel);
+const uid = () => "id-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 9);
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+function esc(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function fmtDuration(sec) {
+  sec = Math.round((Number(sec) || 0) * 10) / 10;
+  if (sec < 60) return sec + " 秒";
+  const m = Math.floor(sec / 60), s = Math.round(sec - m * 60);
+  return m + " 分 " + (s ? s + " 秒" : "");
+}
+let toastTimer = null;
+function toast(msg) {
+  const el = $("#toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+}
+function setStatus(html) { $("#statusText").innerHTML = html; }
+const DEFAULT_STATUS = "拖空白处平移 · 滚轮缩放 · 从节点圆点拉线连接";
+
+/* ---------------- 数据模型 ---------------- */
+function emptyShotFields() {
+  return {
+    shotNo: "", duration: "", shotSize: "中景", camera: "",
+    prompt: "", negative: "", refOrder: "", dialogue: "",
+    ambience: "", status: "待写提示词", acceptance: "", consistency: ""
+  };
+}
+function makeNode(type, x, y, title, body, fields) {
+  return {
+    id: uid(), type: NODE_TYPES[type] ? type : "text",
+    title: title || ("新建" + (NODE_TYPES[type] ? NODE_TYPES[type].label : "节点")),
+    body: body || "", x: Math.round(x), y: Math.round(y), z: 1,
+    fields: Object.assign(emptyShotFields(), fields || {})
+  };
+}
+function makeBoard(name) {
+  return {
+    id: uid(), name: name || "未命名画板",
+    createdAt: Date.now(), updatedAt: Date.now(),
+    view: { x: 60, y: 50, scale: 0.9 },
+    nodes: [], edges: []
+  };
+}
+
+/* 首次打开的通用演示画板：虚构短片流水线模板 */
+function demoBoard() {
+  const b = makeBoard("示例 · 短片流水线");
+  const script = makeNode("text", 40, 190, "剧本梗概（示例）",
+    "虚构短片《清晨的车站》：一位年轻人在清晨的站台上等一班迟到的列车，在等待中回想起与家人的一次告别。\n\n这是一个演示画板，内容均为虚构示例，可自由修改或删除。");
+  const hero = makeNode("character", 400, 60, "角色 · 阿宁（示例）",
+    "28 岁，短发，深灰色外套，背一只旧帆布包。\n一致性要求：每个镜头中发型、服装、背包保持不变；表情克制，不看镜头。");
+  const station = makeNode("scene", 400, 330, "场景 · 清晨站台（示例）",
+    "老式火车站站台，清晨薄雾，低角度阳光从站棚缝隙斜射进来；长椅、站牌、远处信号灯位置固定。\n关键帧基调：低饱和青灰，暖光只落在人物肩线。");
+  const amb = makeNode("audio", 400, 580, "声音设计（示例）",
+    "环境声：远处鸟鸣、站台广播的模糊回声、风吹站牌的轻响。\n音乐：钢琴单音，克制进入，不煽情。");
+  const s1 = makeNode("storyboard", 770, 40, "空站台，雾里传来广播", "建立场景与孤独感。", {
+    shotNo: "1", duration: "5", shotSize: "远景", camera: "缓慢推镜",
+    prompt: "清晨薄雾中的老式火车站站台，空无一人，长椅与站牌在雾中若隐若现，低角度阳光斜射，低饱和青灰色调，写实电影感，16:9",
+    negative: "不要出现现代电子屏、不要人群、不要卡通风格",
+    refOrder: "① 场景关键帧 ② 色调参考",
+    dialogue: "", ambience: "鸟鸣、远处广播回声、微风",
+    status: "待生成", acceptance: "雾只吞远景，近处长椅清晰；光线方向与关键帧一致",
+    consistency: "站牌文字位置、长椅数量与场景节点一致"
+  });
+  const s2 = makeNode("storyboard", 770, 330, "阿宁走入画面，停下看向远方", "人物入场，视线指向画外列车方向。", {
+    shotNo: "2", duration: "6", shotSize: "中景", camera: "横移跟拍",
+    prompt: "28 岁短发青年背旧帆布包走入清晨站台，在长椅旁停下，望向雾中轨道远方，暖光落在肩线，写实电影感，16:9",
+    negative: "不要换装、不要多出人物、不要直视镜头",
+    refOrder: "① 角色定妆图 ② 场景关键帧 ③ 上一镜尾帧",
+    dialogue: "（无对白）", ambience: "脚步声、帆布包轻响、广播渐弱",
+    status: "待写提示词", acceptance: "走停动作自然，视线落点在轨道方向",
+    consistency: "发型、深灰外套、帆布包与角色节点完全一致"
+  });
+  const s3 = makeNode("storyboard", 770, 620, "列车进站，风掀起衣角", "情绪落点：等待结束。", {
+    shotNo: "3", duration: "5", shotSize: "近景", camera: "固定机位",
+    prompt: "列车带着晨光缓缓进站，风掀起青年衣角与发梢，他轻轻呼出一口气，雾被车身推开，写实电影感，16:9",
+    negative: "不要高速列车造型、不要夸张表情",
+    refOrder: "① 上一镜尾帧 ② 角色定妆图",
+    dialogue: "阿宁（轻声）：「来了。」", ambience: "列车制动声、风声渐强后回落",
+    status: "待写提示词", acceptance: "风的方向与列车行进方向一致；台词口型自然",
+    consistency: "人物站位承接上一镜，不跳轴"
+  });
+  const pack = makeNode("prompt", 1140, 330, "提示词任务包（示例）",
+    "把三个分镜的提示词汇总后，逐镜生成、逐镜验收。\n可用顶栏「导出提示词包 .md」一键按时间线顺序导出全部字段。");
+  const note = makeNode("note", 1140, 60, "使用提示",
+    "· 左侧按钮添加九类节点\n· 从节点圆点拉线表示依赖关系\n· 选中分镜节点，在右侧面板填写结构化字段\n· 底部时间线按镜号排列，显示总时长");
+  b.nodes = [script, hero, station, amb, s1, s2, s3, pack, note];
+  const link = (from, to) => ({ id: uid(), from: from.id, to: to.id });
+  b.edges = [
+    link(script, hero), link(script, station),
+    link(hero, s1), link(station, s1), link(amb, s2),
+    link(s1, s2), link(s2, s3), link(s3, pack)
+  ];
+  b.view = { x: 30, y: 24, scale: 0.72 };
+  return b;
+}
+
+/* ---------------- 全局状态 ---------------- */
+let state = loadState();
+let selectedNodeId = null;
+let selectedEdgeId = null;
+let pendingConnect = null;   // { nodeId, dir: "out"|"in" } 单击端口后等待目标
+let drag = null;             // 当前拖拽（平移/节点/连线）
+let nodeHeights = {};        // id -> 渲染高度（世界坐标）
+let zCounter = 10;
+let saveTimer = null;
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.boards) && parsed.boards.length) {
+        parsed.boards = parsed.boards.map(sanitizeBoard).filter(Boolean);
+        if (parsed.boards.length) {
+          if (!parsed.boards.some((b) => b.id === parsed.activeBoardId)) {
+            parsed.activeBoardId = parsed.boards[0].id;
+          }
+          return parsed;
+        }
+      }
+    }
+  } catch (e) { /* 数据损坏时回退到演示画板 */ }
+  const demo = demoBoard();
+  return { boards: [demo], activeBoardId: demo.id, fresh: true };
+}
+function sanitizeBoard(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const b = makeBoard(typeof raw.name === "string" && raw.name ? raw.name : "未命名画板");
+  if (typeof raw.id === "string" && raw.id) b.id = raw.id;
+  if (raw.view && isFinite(raw.view.x) && isFinite(raw.view.y) && isFinite(raw.view.scale)) {
+    b.view = { x: +raw.view.x, y: +raw.view.y, scale: clamp(+raw.view.scale, 0.12, 2.6) };
+  }
+  const seen = new Set();
+  b.nodes = (Array.isArray(raw.nodes) ? raw.nodes : []).filter((n) => n && typeof n === "object").map((n) => {
+    const node = makeNode(
+      NODE_TYPES[n.type] ? n.type : "text",
+      isFinite(n.x) ? +n.x : 0, isFinite(n.y) ? +n.y : 0,
+      typeof n.title === "string" ? n.title : "未命名节点",
+      typeof n.body === "string" ? n.body : "",
+      (n.fields && typeof n.fields === "object") ? n.fields : {}
+    );
+    if (typeof n.id === "string" && n.id && !seen.has(n.id)) node.id = n.id;
+    seen.add(node.id);
+    if (isFinite(n.z)) node.z = +n.z;
+    if (!STATUSES.includes(node.fields.status)) node.fields.status = "待写提示词";
+    return node;
+  });
+  const ids = new Set(b.nodes.map((n) => n.id));
+  const pairSeen = new Set();
+  b.edges = (Array.isArray(raw.edges) ? raw.edges : []).filter((e) => {
+    if (!e || !ids.has(e.from) || !ids.has(e.to) || e.from === e.to) return false;
+    const key = e.from + ">" + e.to;
+    if (pairSeen.has(key)) return false;
+    pairSeen.add(key);
+    return true;
+  }).map((e) => ({ id: (typeof e.id === "string" && e.id) ? e.id : uid(), from: e.from, to: e.to }));
+  return b;
+}
+function board() { return state.boards.find((b) => b.id === state.activeBoardId) || state.boards[0]; }
+function nodeById(id) { return board().nodes.find((n) => n.id === id) || null; }
+function save(immediate) {
+  const write = () => {
+    try {
+      const data = { boards: state.boards, activeBoardId: state.activeBoardId };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      const t = new Date();
+      $("#saveState").textContent = "已保存 " +
+        String(t.getHours()).padStart(2, "0") + ":" +
+        String(t.getMinutes()).padStart(2, "0") + ":" +
+        String(t.getSeconds()).padStart(2, "0");
+    } catch (e) {
+      $("#saveState").textContent = "保存失败（浏览器存储不可用）";
+    }
+  };
+  board().updatedAt = Date.now();
+  if (immediate) { clearTimeout(saveTimer); write(); }
+  else { clearTimeout(saveTimer); saveTimer = setTimeout(write, 300); }
+}
+
+/* ---------------- 视图（平移 / 缩放） ---------------- */
+const viewportEl = $("#viewport"), worldEl = $("#world"),
+      nodesEl = $("#nodes"), edgesEl = $("#edges");
+let tempLine = null; // {x1,y1,x2,y2} 正在拉的临时线（世界坐标）
+
+function applyView() {
+  const v = board().view;
+  worldEl.style.transform = "translate(" + v.x + "px," + v.y + "px) scale(" + v.scale + ")";
+  const gap = 26 * v.scale;
+  viewportEl.style.backgroundSize = gap + "px " + gap + "px";
+  viewportEl.style.backgroundPosition = v.x + "px " + v.y + "px";
+  $("#zoomLabel").textContent = Math.round(v.scale * 100) + "%";
+  drawEdges();
+  drawMinimap();
+}
+function screenToWorld(clientX, clientY) {
+  const r = viewportEl.getBoundingClientRect(), v = board().view;
+  return { x: (clientX - r.left - v.x) / v.scale, y: (clientY - r.top - v.y) / v.scale };
+}
+function zoomAt(clientX, clientY, factor) {
+  const v = board().view, r = viewportEl.getBoundingClientRect();
+  const px = clientX - r.left, py = clientY - r.top;
+  const wx = (px - v.x) / v.scale, wy = (py - v.y) / v.scale;
+  v.scale = clamp(v.scale * factor, 0.12, 2.6);
+  v.x = px - wx * v.scale;
+  v.y = py - wy * v.scale;
+  applyView(); save();
+}
+function zoomStep(factor) {
+  const r = viewportEl.getBoundingClientRect();
+  zoomAt(r.left + r.width / 2, r.top + r.height / 2, factor);
+}
+function contentBounds() {
+  const ns = board().nodes;
+  if (!ns.length) return null;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  ns.forEach((n) => {
+    minX = Math.min(minX, n.x); minY = Math.min(minY, n.y);
+    maxX = Math.max(maxX, n.x + NODE_W);
+    maxY = Math.max(maxY, n.y + (nodeHeights[n.id] || 130));
+  });
+  return { minX, minY, maxX, maxY, w: maxX - minX, h: maxY - minY };
+}
+function fitView() {
+  const b = contentBounds();
+  if (!b) { board().view = { x: 60, y: 50, scale: 0.9 }; applyView(); save(); return; }
+  const r = viewportEl.getBoundingClientRect(), pad = 56;
+  const scale = clamp(Math.min((r.width - pad * 2) / b.w, (r.height - pad * 2) / b.h), 0.12, 1.15);
+  board().view = {
+    scale,
+    x: (r.width - b.w * scale) / 2 - b.minX * scale,
+    y: (r.height - b.h * scale) / 2 - b.minY * scale
+  };
+  applyView(); save();
+}
+function locateNode(id) {
+  const n = nodeById(id);
+  if (!n) return;
+  const r = viewportEl.getBoundingClientRect(), v = board().view;
+  if (v.scale < 0.55) v.scale = 0.8;
+  v.x = r.width / 2 - (n.x + NODE_W / 2) * v.scale;
+  v.y = r.height / 2 - (n.y + (nodeHeights[n.id] || 130) / 2) * v.scale;
+  applyView(); save();
+  const el = nodesEl.querySelector('[data-node="' + id + '"]');
+  if (el) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
+}
+
+/* ---------------- 节点渲染 ---------------- */
+function nodeMetaHtml(n) {
+  if (n.type !== "storyboard") return "";
+  const f = n.fields, chips = [];
+  if (f.shotNo) chips.push('<span class="chip">镜 ' + esc(f.shotNo) + "</span>");
+  if (f.duration) chips.push('<span class="chip">' + esc(f.duration) + " 秒</span>");
+  if (f.shotSize) chips.push('<span class="chip">' + esc(f.shotSize) + "</span>");
+  if (f.camera) chips.push('<span class="chip">' + esc(f.camera) + "</span>");
+  chips.push('<span class="chip status" style="background:' +
+    (STATUS_COLORS[f.status] || "#94a3b8") + '">' + esc(f.status) + "</span>");
+  return chips.join("");
+}
+function nodeInnerHtml(n) {
+  const t = NODE_TYPES[n.type];
+  const preview = n.type === "storyboard" && n.fields.prompt ? n.fields.prompt : n.body;
+  return '<div class="node-head">' +
+      '<span class="node-type" style="background:' + t.color + '">' + t.label + "</span>" +
+      '<span class="node-title">' + esc(n.title) + "</span>" +
+      '<button class="node-del" title="删除节点" aria-label="删除节点">×</button>' +
+    "</div>" +
+    '<div class="node-body">' + esc(preview) + "</div>" +
+    '<div class="node-meta">' + nodeMetaHtml(n) + "</div>" +
+    '<div class="port port-in" data-dir="in" title="输入口：拖到其他节点，或单击后再单击目标节点"></div>' +
+    '<div class="port port-out" data-dir="out" title="输出口：拖到其他节点，或单击后再单击目标节点"></div>';
+}
+function renderNodes() {
+  const b = board();
+  nodesEl.innerHTML = b.nodes.map((n) =>
+    '<article class="node' + (n.id === selectedNodeId ? " selected" : "") +
+    (pendingConnect && pendingConnect.nodeId === n.id ? " connect-source" : "") +
+    '" data-node="' + n.id + '" style="left:' + n.x + "px;top:" + n.y +
+    "px;z-index:" + (n.z || 1) + '">' + nodeInnerHtml(n) + "</article>"
+  ).join("");
+  $("#emptyHint").style.display = b.nodes.length ? "none" : "block";
+  measureHeights();
+}
+function measureHeights() {
+  nodesEl.querySelectorAll(".node").forEach((el) => {
+    nodeHeights[el.dataset.node] = el.offsetHeight;
+  });
+}
+function updateNodeCard(id) {
+  const n = nodeById(id);
+  const el = nodesEl.querySelector('[data-node="' + id + '"]');
+  if (!n || !el) return;
+  el.innerHTML = nodeInnerHtml(n);
+  nodeHeights[id] = el.offsetHeight;
+  drawEdges(); drawMinimap();
+}
+
+/* ---------------- 连线渲染 ---------------- */
+function anchorOf(n, side) {
+  return { x: n.x + (side === "out" ? NODE_W : 0), y: n.y + (nodeHeights[n.id] || 130) / 2 };
+}
+function bezier(x1, y1, x2, y2) {
+  const dx = Math.max(52, Math.abs(x2 - x1) * 0.45);
+  return "M " + x1 + " " + y1 + " C " + (x1 + dx) + " " + y1 + ", " +
+         (x2 - dx) + " " + y2 + ", " + x2 + " " + y2;
+}
+function drawEdges() {
+  const b = board(), s = b.view.scale;
+  const lineW = 2.4 / s, hitW = Math.max(14 / s, 10), dotR = 4.2 / s;
+  let html = "";
+  b.edges.forEach((e) => {
+    const from = nodeById(e.from), to = nodeById(e.to);
+    if (!from || !to) return;
+    const a = anchorOf(from, "out"), c = anchorOf(to, "in");
+    const d = bezier(a.x, a.y, c.x, c.y);
+    html += '<path class="edge-hit" data-edge="' + e.id + '" d="' + d +
+            '" stroke-width="' + hitW + '"><title>单击选中连线</title></path>';
+    html += '<path class="edge-line' + (e.id === selectedEdgeId ? " selected" : "") +
+            '" data-edge-line="' + e.id + '" d="' + d + '" stroke-width="' + lineW + '"/>';
+    html += '<circle cx="' + c.x + '" cy="' + c.y + '" r="' + dotR +
+            '" fill="' + (e.id === selectedEdgeId ? "#fbbf24" : "#7dd3fc") + '"/>';
+  });
+  if (tempLine) {
+    html += '<path class="temp-line" d="' +
+      bezier(tempLine.x1, tempLine.y1, tempLine.x2, tempLine.y2) +
+      '" stroke-width="' + lineW + '"/>';
+  }
+  edgesEl.innerHTML = html;
+}
+
+/* ---------------- 选择与增删 ---------------- */
+function selectNode(id) {
+  selectedNodeId = id;
+  if (id) selectedEdgeId = null;
+  nodesEl.querySelectorAll(".node").forEach((el) =>
+    el.classList.toggle("selected", el.dataset.node === id));
+  $("#deleteEdgeBtn").style.display = selectedEdgeId ? "inline-block" : "none";
+  drawEdges(); renderInspector(); renderTimeline();
+  $("#inspector").classList.toggle("open", !!id);
+}
+function selectEdge(id) {
+  selectedEdgeId = id;
+  if (id) selectedNodeId = null;
+  nodesEl.querySelectorAll(".node").forEach((el) => el.classList.remove("selected"));
+  $("#deleteEdgeBtn").style.display = id ? "inline-block" : "none";
+  if (id) setStatus('已选中连线，按 <b>Delete</b> 或点右侧按钮删除');
+  else setStatus(DEFAULT_STATUS);
+  drawEdges(); renderInspector(); renderTimeline();
+  $("#inspector").classList.remove("open");
+}
+function addEdge(fromId, toId) {
+  if (fromId === toId) { toast("不能把节点连到自己身上"); return false; }
+  const b = board();
+  if (b.edges.some((e) => e.from === fromId && e.to === toId)) {
+    toast("这条连线已经存在了"); return false;
+  }
+  b.edges.push({ id: uid(), from: fromId, to: toId });
+  const a = nodeById(fromId), c = nodeById(toId);
+  toast("已连接：「" + (a ? a.title : "") + "」→「" + (c ? c.title : "") + "」");
+  drawEdges(); drawMinimap(); save(true);
+  return true;
+}
+function deleteEdge(id) {
+  const b = board();
+  b.edges = b.edges.filter((e) => e.id !== id);
+  if (selectedEdgeId === id) selectedEdgeId = null;
+  $("#deleteEdgeBtn").style.display = "none";
+  setStatus(DEFAULT_STATUS);
+  drawEdges(); drawMinimap(); save(true);
+  toast("连线已删除");
+}
+function deleteNode(id) {
+  const b = board(), n = nodeById(id);
+  b.nodes = b.nodes.filter((x) => x.id !== id);
+  b.edges = b.edges.filter((e) => e.from !== id && e.to !== id);
+  if (selectedNodeId === id) selectedNodeId = null;
+  if (pendingConnect && pendingConnect.nodeId === id) cancelPending();
+  renderNodes(); drawEdges(); renderInspector(); renderTimeline(); drawMinimap();
+  save(true);
+  toast("已删除节点「" + (n ? n.title : "") + "」");
+}
+function addNode(type) {
+  const r = viewportEl.getBoundingClientRect();
+  const center = screenToWorld(r.left + r.width / 2, r.top + r.height / 2);
+  const offset = (board().nodes.length % 6) * 30;
+  const n = makeNode(type, center.x - NODE_W / 2 + offset, center.y - 70 + offset);
+  n.z = ++zCounter;
+  if (type === "storyboard") {
+    const shots = board().nodes.filter((x) => x.type === "storyboard");
+    n.fields.shotNo = String(shots.length + 1);
+    n.fields.duration = "5";
+    n.title = "新分镜";
+  }
+  board().nodes.push(n);
+  renderNodes(); selectNode(n.id); drawEdges(); renderTimeline(); drawMinimap();
+  save(true);
+  const titleInput = $("#inspTitle");
+  if (titleInput) { titleInput.focus(); titleInput.select(); }
+}
+function duplicateNode(id) {
+  const src = nodeById(id);
+  if (!src) return;
+  const copy = JSON.parse(JSON.stringify(src));
+  copy.id = uid(); copy.x += 36; copy.y += 36; copy.z = ++zCounter;
+  copy.title = src.title + "（副本）";
+  board().nodes.push(copy);
+  renderNodes(); selectNode(copy.id); drawEdges(); renderTimeline(); drawMinimap();
+  save(true); toast("已复制节点");
+}
+
+/* ---------------- 连线交互 ---------------- */
+function startPending(nodeId, dir) {
+  pendingConnect = { nodeId, dir };
+  viewportEl.classList.add("connecting");
+  renderNodes(); drawEdges();
+  const el = nodesEl.querySelector('[data-node="' + nodeId + '"] .port-' + dir);
+  if (el) el.classList.add("armed");
+  const n = nodeById(nodeId);
+  setStatus('<span class="warn">正在从「' + esc(n ? n.title : "") +
+    '」拉线：单击目标节点完成连接，单击空白处或按 Esc 取消</span>');
+}
+function cancelPending() {
+  pendingConnect = null; tempLine = null;
+  viewportEl.classList.remove("connecting");
+  setStatus(DEFAULT_STATUS);
+  renderNodes(); drawEdges();
+}
+function completeConnect(targetId) {
+  if (!pendingConnect) return false;
+  const { nodeId, dir } = pendingConnect;
+  const ok = dir === "out" ? addEdge(nodeId, targetId) : addEdge(targetId, nodeId);
+  pendingConnect = null; tempLine = null;
+  viewportEl.classList.remove("connecting");
+  setStatus(DEFAULT_STATUS);
+  renderNodes(); drawEdges();
+  return ok;
+}
+function nodeAtWorld(p, excludeId) {
+  const ns = board().nodes.slice().sort((a, b) => (b.z || 1) - (a.z || 1));
+  for (const n of ns) {
+    if (n.id === excludeId) continue;
+    const h = nodeHeights[n.id] || 130, pad = 8;
+    if (p.x >= n.x - pad && p.x <= n.x + NODE_W + pad &&
+        p.y >= n.y - pad && p.y <= n.y + h + pad) return n;
+  }
+  return null;
+}
+function updateTempLine(clientX, clientY, fromNodeId, dir) {
+  const n = nodeById(fromNodeId);
+  if (!n) return;
+  const a = anchorOf(n, dir), p = screenToWorld(clientX, clientY);
+  tempLine = dir === "out"
+    ? { x1: a.x, y1: a.y, x2: p.x, y2: p.y }
+    : { x1: p.x, y1: p.y, x2: a.x, y2: a.y };
+  drawEdges();
+}
+
+/* ---------------- 指针交互：平移 / 拖节点 / 拉线 ---------------- */
+viewportEl.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0 && e.button !== 1) return;
+  const portEl = e.target.closest ? e.target.closest(".port") : null;
+  const nodeEl = e.target.closest ? e.target.closest(".node") : null;
+  const edgeId = e.target.dataset ? e.target.dataset.edge : null;
+
+  if (pendingConnect) {
+    if (nodeEl) { completeConnect(nodeEl.dataset.node); e.preventDefault(); return; }
+    cancelPending(); e.preventDefault(); return;
+  }
+  if (portEl && nodeEl) {
+    drag = { kind: "connect", nodeId: nodeEl.dataset.node, dir: portEl.dataset.dir,
+             startX: e.clientX, startY: e.clientY, moved: false };
+    updateTempLine(e.clientX, e.clientY, drag.nodeId, drag.dir);
+    e.preventDefault(); return;
+  }
+  if (nodeEl) {
+    if (e.target.closest(".node-del")) return; // 交给 click 删除
+    const id = nodeEl.dataset.node, n = nodeById(id);
+    if (!n) return;
+    selectNode(id);
+    n.z = ++zCounter; nodeEl.style.zIndex = n.z;
+    const p = screenToWorld(e.clientX, e.clientY);
+    drag = { kind: "node", id, dx: p.x - n.x, dy: p.y - n.y, moved: false };
+    e.preventDefault(); return;
+  }
+  if (edgeId) { selectEdge(edgeId); e.preventDefault(); return; }
+  drag = { kind: "pan", startX: e.clientX, startY: e.clientY,
+           viewX: board().view.x, viewY: board().view.y, moved: false };
+  viewportEl.classList.add("panning");
+});
+window.addEventListener("pointermove", (e) => {
+  if (!drag && pendingConnect) {
+    updateTempLine(e.clientX, e.clientY, pendingConnect.nodeId, pendingConnect.dir);
+    return;
+  }
+  if (!drag) return;
+  const dist = Math.hypot(e.clientX - drag.startX || 0, e.clientY - drag.startY || 0);
+  if (drag.kind === "connect") {
+    if (dist > 6) drag.moved = true;
+    updateTempLine(e.clientX, e.clientY, drag.nodeId, drag.dir);
+    const hover = nodeAtWorld(screenToWorld(e.clientX, e.clientY), drag.nodeId);
+    nodesEl.querySelectorAll(".node").forEach((el) =>
+      el.classList.toggle("connect-source", !!hover && el.dataset.node === hover.id));
+  } else if (drag.kind === "node") {
+    const n = nodeById(drag.id);
+    if (!n) return;
+    const p = screenToWorld(e.clientX, e.clientY);
+    n.x = Math.round(p.x - drag.dx); n.y = Math.round(p.y - drag.dy);
+    drag.moved = true;
+    const el = nodesEl.querySelector('[data-node="' + drag.id + '"]');
+    if (el) { el.style.left = n.x + "px"; el.style.top = n.y + "px"; }
+    drawEdges(); drawMinimap();
+  } else if (drag.kind === "pan") {
+    if (dist > 3) drag.moved = true;
+    board().view.x = drag.viewX + (e.clientX - drag.startX);
+    board().view.y = drag.viewY + (e.clientY - drag.startY);
+    applyView();
+  }
+});
+window.addEventListener("pointerup", (e) => {
+  if (!drag) return;
+  const d = drag; drag = null;
+  viewportEl.classList.remove("panning");
+  if (d.kind === "connect") {
+    nodesEl.querySelectorAll(".node").forEach((el) => el.classList.remove("connect-source"));
+    if (!d.moved) { startPending(d.nodeId, d.dir); return; } // 单击端口 → 等待单击目标
+    const target = nodeAtWorld(screenToWorld(e.clientX, e.clientY), d.nodeId);
+    tempLine = null;
+    if (target) {
+      if (d.dir === "out") addEdge(d.nodeId, target.id);
+      else addEdge(target.id, d.nodeId);
+    } else {
+      toast("松开位置没有节点，连线已取消（也可以单击端口后再单击目标节点）");
+    }
+    drawEdges();
+  } else if (d.kind === "node") {
+    if (d.moved) save();
+  } else if (d.kind === "pan") {
+    if (!d.moved) { selectNode(null); selectEdge(null); }
+    else save();
+  }
+});
+viewportEl.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0016));
+}, { passive: false });
+viewportEl.addEventListener("dblclick", (e) => {
+  if (e.target.closest(".node") || e.target.closest(".port")) return;
+  const p = screenToWorld(e.clientX, e.clientY);
+  const n = makeNode("text", p.x - NODE_W / 2, p.y - 40);
+  n.z = ++zCounter;
+  board().nodes.push(n);
+  renderNodes(); selectNode(n.id); drawEdges(); drawMinimap(); save(true);
+});
+nodesEl.addEventListener("click", (e) => {
+  const del = e.target.closest(".node-del");
+  if (del) {
+    const el = del.closest(".node");
+    if (el) deleteNode(el.dataset.node);
+  }
+});
+nodesEl.addEventListener("dblclick", (e) => {
+  const el = e.target.closest(".node");
+  if (!el) return;
+  selectNode(el.dataset.node);
+  const titleInput = $("#inspTitle");
+  if (titleInput) { titleInput.focus(); titleInput.select(); }
+});
+document.addEventListener("keydown", (e) => {
+  const tag = (e.target.tagName || "").toLowerCase();
+  const typing = tag === "input" || tag === "textarea" || tag === "select" || e.target.isContentEditable;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+    e.preventDefault(); exportBoardJson(); return;
+  }
+  if (typing) return;
+  if (e.key === "Escape") {
+    if (pendingConnect) cancelPending();
+    else { selectNode(null); selectEdge(null); }
+  } else if (e.key === "Delete" || e.key === "Backspace") {
+    if (selectedEdgeId) { e.preventDefault(); deleteEdge(selectedEdgeId); }
+    else if (selectedNodeId) { e.preventDefault(); deleteNode(selectedNodeId); }
+  }
+});
+$("#deleteEdgeBtn").addEventListener("click", () => {
+  if (selectedEdgeId) deleteEdge(selectedEdgeId);
+});
+$("#zoomInBtn").addEventListener("click", () => zoomStep(1.22));
+$("#zoomOutBtn").addEventListener("click", () => zoomStep(1 / 1.22));
+$("#fitBtn").addEventListener("click", fitView);
+window.addEventListener("resize", () => { drawMinimap(); });
+
+/* ---------------- 右侧编辑面板 ---------------- */
+function fieldHtml(label, bind, value, opts) {
+  opts = opts || {};
+  const idAttr = opts.id ? ' id="' + opts.id + '"' : "";
+  if (opts.type === "textarea") {
+    return '<div class="field"><label>' + label + '</label><textarea data-bind="' + bind + '"' +
+      idAttr + (opts.tall ? ' class="tall"' : "") + ' placeholder="' + esc(opts.placeholder || "") +
+      '">' + esc(value) + "</textarea></div>";
+  }
+  if (opts.type === "select") {
+    const options = opts.options.map((o) =>
+      '<option value="' + esc(o) + '"' + (o === value ? " selected" : "") + ">" + esc(o) + "</option>").join("");
+    return '<div class="field"><label>' + label + '</label><select data-bind="' + bind + '"' +
+      idAttr + ">" + options + "</select></div>";
+  }
+  return '<div class="field"><label>' + label + '</label><input data-bind="' + bind + '"' + idAttr +
+    ' type="' + (opts.type || "text") + '"' +
+    (opts.step ? ' step="' + opts.step + '"' : "") +
+    (opts.min != null ? ' min="' + opts.min + '"' : "") +
+    (opts.list ? ' list="' + opts.list + '"' : "") +
+    ' value="' + esc(value) + '" placeholder="' + esc(opts.placeholder || "") + '"></div>';
+}
+function renderInspector() {
+  const el = $("#inspector"), b = board(), n = selectedNodeId ? nodeById(selectedNodeId) : null;
+  if (!n) {
+    const shots = sortedShots();
+    const total = shots.reduce((sum, s) => sum + (parseFloat(s.fields.duration) || 0), 0);
+    const passed = shots.filter((s) => s.fields.status === "通过").length;
+    el.innerHTML =
+      "<h2>" + esc(b.name) + "</h2>" +
+      '<div class="sub">选中任意节点即可在这里编辑。分镜节点带有镜号、时长、景别、运镜、提示词、禁止项、参考图顺序、台词、环境声、状态、验收点与一致性检查等结构化字段。</div>' +
+      '<div class="stat-grid">' +
+        '<div class="stat"><div class="num">' + b.nodes.length + '</div><div class="lab">节点</div></div>' +
+        '<div class="stat"><div class="num">' + b.edges.length + '</div><div class="lab">连线</div></div>' +
+        '<div class="stat"><div class="num">' + shots.length + '</div><div class="lab">分镜（通过 ' + passed + '）</div></div>' +
+        '<div class="stat"><div class="num">' + fmtDuration(total) + '</div><div class="lab">分镜总时长</div></div>' +
+      "</div>" +
+      '<hr class="divider">' +
+      '<div class="sub"><b style="color:var(--text)">流水线建议</b><br>' +
+      "剧本（文本）→ 角色 / 场景关键帧 → 脚本分镜（逐镜）→ 提示词汇总 → 生成后把视频节点连回对应分镜验收。<br><br>" +
+      "双击画布空白处可快速新建文本节点；Ctrl/⌘+S 导出当前画板 JSON。数据只保存在本机浏览器 localStorage，不会上传。</div>";
+    return;
+  }
+  const t = NODE_TYPES[n.type];
+  let html = '<span class="insp-type" style="background:' + t.color + '">' + t.label + "</span>" +
+    '<div class="sub" style="margin-bottom:12px">' + esc(t.hint) + "</div>" +
+    fieldHtml("标题", "title", n.title, { id: "inspTitle", placeholder: "节点标题" }) +
+    fieldHtml(n.type === "storyboard" ? "画面 / 剧情说明" : "正文", "body", n.body,
+      { type: "textarea", tall: n.type !== "storyboard", placeholder: "填写内容…" });
+  if (n.type === "storyboard") {
+    const f = n.fields;
+    html += '<hr class="divider"><h2 style="font-size:13.5px;margin-bottom:12px">分镜结构化字段</h2>' +
+      '<div class="row2">' +
+        fieldHtml("镜号", "fields.shotNo", f.shotNo, { placeholder: "如 1 或 2-3" }) +
+        fieldHtml("时长（秒）", "fields.duration", f.duration, { type: "number", step: "0.5", min: "0", placeholder: "如 5" }) +
+      "</div>" +
+      '<div class="row2">' +
+        fieldHtml("景别", "fields.shotSize", f.shotSize, { type: "select", options: SHOT_SIZES }) +
+        fieldHtml("状态", "fields.status", f.status, { type: "select", options: STATUSES }) +
+      "</div>" +
+      fieldHtml("运镜", "fields.camera", f.camera, { list: "cameraList", placeholder: "如 缓慢推镜 / 横移跟拍" }) +
+      fieldHtml("提示词", "fields.prompt", f.prompt, { type: "textarea", tall: true, placeholder: "生成这一镜用的完整提示词" }) +
+      fieldHtml("禁止项", "fields.negative", f.negative, { type: "textarea", placeholder: "不要出现什么、不要变成什么样" }) +
+      fieldHtml("参考图顺序", "fields.refOrder", f.refOrder, { placeholder: "如 ① 角色定妆图 ② 场景关键帧 ③ 上一镜尾帧" }) +
+      fieldHtml("台词", "fields.dialogue", f.dialogue, { type: "textarea", placeholder: "这一镜的对白 / 旁白" }) +
+      fieldHtml("环境声", "fields.ambience", f.ambience, { placeholder: "如 雨声、远处人声、脚步声" }) +
+      fieldHtml("验收点", "fields.acceptance", f.acceptance, { type: "textarea", placeholder: "生成后逐项检查什么才算通过" }) +
+      fieldHtml("一致性检查", "fields.consistency", f.consistency, { type: "textarea", placeholder: "人物、场景、道具与前后镜如何保持一致" });
+  }
+  html += '<div class="insp-actions">' +
+    '<button class="btn" id="inspLocate">定位到画布</button>' +
+    '<button class="btn" id="inspDuplicate">复制节点</button>' +
+    '<button class="btn danger" id="inspDelete">删除节点</button>' +
+    "</div>";
+  el.innerHTML = html;
+  el.querySelectorAll("[data-bind]").forEach((input) => {
+    input.addEventListener("input", () => {
+      const bind = input.dataset.bind;
+      if (bind.indexOf("fields.") === 0) n.fields[bind.slice(7)] = input.value;
+      else n[bind] = input.value;
+      updateNodeCard(n.id);
+      if (n.type === "storyboard") renderTimeline();
+      save();
+    });
+  });
+  $("#inspLocate").addEventListener("click", () => locateNode(n.id));
+  $("#inspDuplicate").addEventListener("click", () => duplicateNode(n.id));
+  $("#inspDelete").addEventListener("click", () => deleteNode(n.id));
+}
+
+/* ---------------- 底部时间线 ---------------- */
+function shotSortKey(n) {
+  const parts = String(n.fields.shotNo || "").split(/[^0-9.]+/).filter(Boolean).map(Number);
+  return parts.length && parts.every(isFinite) ? parts : [9999];
+}
+function sortedShots() {
+  return board().nodes.filter((n) => n.type === "storyboard").sort((a, b) => {
+    const ka = shotSortKey(a), kb = shotSortKey(b);
+    for (let i = 0; i < Math.max(ka.length, kb.length); i++) {
+      const d = (ka[i] || 0) - (kb[i] || 0);
+      if (d) return d;
+    }
+    return (a.x - b.x) || (a.y - b.y);
+  });
+}
+function renderTimeline() {
+  const shots = sortedShots(), track = $("#timelineTrack");
+  const total = shots.reduce((sum, s) => sum + (parseFloat(s.fields.duration) || 0), 0);
+  const passed = shots.filter((s) => s.fields.status === "通过").length;
+  $("#timelineSummary").innerHTML = shots.length
+    ? shots.length + " 镜 · 总时长 <b>" + fmtDuration(total) + "</b><br>已通过 " + passed + " / " + shots.length
+    : "暂无分镜<br>添加「脚本分镜」节点后出现在这里";
+  if (!shots.length) {
+    track.innerHTML = '<span class="timeline-empty">时间线为空 —— 从左侧添加「脚本分镜」节点，按镜号自动排列，点击任意一镜可定位到画布。</span>';
+    return;
+  }
+  track.innerHTML = shots.map((s) => {
+    const dur = parseFloat(s.fields.duration) || 0;
+    const w = clamp(96 + dur * 13, 104, 230);
+    return '<button class="clip' + (s.id === selectedNodeId ? " selected" : "") +
+      '" data-clip="' + s.id + '" style="width:' + w + 'px" title="点击定位到画布">' +
+      '<div class="c-shot">镜 ' + esc(s.fields.shotNo || "—") + "</div>" +
+      '<div class="c-title">' + esc(s.title) + "</div>" +
+      '<div class="c-meta"><span class="c-dot" style="background:' +
+        (STATUS_COLORS[s.fields.status] || "#94a3b8") + '"></span>' +
+        esc(s.fields.status) + " · " + (dur ? dur + " 秒" : "未填时长") +
+        (s.fields.shotSize ? " · " + esc(s.fields.shotSize) : "") + "</div></button>";
+  }).join("");
+  track.querySelectorAll("[data-clip]").forEach((clip) => {
+    clip.addEventListener("click", () => { selectNode(clip.dataset.clip); locateNode(clip.dataset.clip); });
+  });
+}
+
+/* ---------------- 小地图 ---------------- */
+let mmTransform = null;
+function drawMinimap() {
+  const canvas = $("#minimap");
+  if (!canvas || !canvas.getContext) return;
+  const ctx = canvas.getContext("2d");
+  const W = 196, H = 128;
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const b = board(), v = b.view, r = viewportEl.getBoundingClientRect();
+  const viewWorld = {
+    minX: -v.x / v.scale, minY: -v.y / v.scale,
+    maxX: (r.width - v.x) / v.scale, maxY: (r.height - v.y) / v.scale
+  };
+  let minX = viewWorld.minX, minY = viewWorld.minY, maxX = viewWorld.maxX, maxY = viewWorld.maxY;
+  b.nodes.forEach((n) => {
+    minX = Math.min(minX, n.x); minY = Math.min(minY, n.y);
+    maxX = Math.max(maxX, n.x + NODE_W);
+    maxY = Math.max(maxY, n.y + (nodeHeights[n.id] || 130));
+  });
+  const pad = 90;
+  minX -= pad; minY -= pad; maxX += pad; maxY += pad;
+  const scale = Math.min(W / (maxX - minX), H / (maxY - minY));
+  const offX = (W - (maxX - minX) * scale) / 2, offY = (H - (maxY - minY) * scale) / 2;
+  mmTransform = { minX, minY, scale, offX, offY };
+  const mx = (x) => offX + (x - minX) * scale;
+  const my = (y) => offY + (y - minY) * scale;
+  ctx.strokeStyle = "rgba(125,211,252,.4)"; ctx.lineWidth = 1;
+  b.edges.forEach((e) => {
+    const from = nodeById(e.from), to = nodeById(e.to);
+    if (!from || !to) return;
+    ctx.beginPath();
+    ctx.moveTo(mx(from.x + NODE_W), my(from.y + (nodeHeights[from.id] || 130) / 2));
+    ctx.lineTo(mx(to.x), my(to.y + (nodeHeights[to.id] || 130) / 2));
+    ctx.stroke();
+  });
+  b.nodes.forEach((n) => {
+    const w = Math.max(5, NODE_W * scale), h = Math.max(4, (nodeHeights[n.id] || 130) * scale);
+    ctx.fillStyle = NODE_TYPES[n.type].color;
+    ctx.globalAlpha = n.id === selectedNodeId ? 1 : 0.78;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(mx(n.x), my(n.y), w, h, 2); else ctx.rect(mx(n.x), my(n.y), w, h);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    if (n.id === selectedNodeId) {
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.4; ctx.stroke();
+    }
+  });
+  ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 1.6;
+  ctx.strokeRect(mx(viewWorld.minX), my(viewWorld.minY),
+    (viewWorld.maxX - viewWorld.minX) * scale, (viewWorld.maxY - viewWorld.minY) * scale);
+}
+(function bindMinimap() {
+  const canvas = $("#minimap");
+  let mmDrag = false;
+  const jump = (e) => {
+    if (!mmTransform) return;
+    const r = canvas.getBoundingClientRect();
+    const wx = mmTransform.minX + (e.clientX - r.left - mmTransform.offX) / mmTransform.scale;
+    const wy = mmTransform.minY + (e.clientY - r.top - mmTransform.offY) / mmTransform.scale;
+    const vr = viewportEl.getBoundingClientRect(), v = board().view;
+    v.x = vr.width / 2 - wx * v.scale;
+    v.y = vr.height / 2 - wy * v.scale;
+    applyView(); save();
+  };
+  canvas.addEventListener("pointerdown", (e) => {
+    mmDrag = true;
+    if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
+    jump(e); e.preventDefault();
+  });
+  canvas.addEventListener("pointermove", (e) => { if (mmDrag) jump(e); });
+  canvas.addEventListener("pointerup", () => { mmDrag = false; });
+  canvas.addEventListener("pointercancel", () => { mmDrag = false; });
+})();
+
+/* ---------------- 画板管理 ---------------- */
+function renderTabs() {
+  $("#boardTabs").innerHTML = state.boards.map((b) =>
+    '<button class="board-tab' + (b.id === state.activeBoardId ? " active" : "") +
+    '" data-board="' + b.id + '" title="单击切换，双击重命名">' + esc(b.name) + "</button>"
+  ).join("");
+  $("#boardTabs").querySelectorAll("[data-board]").forEach((tab) => {
+    tab.addEventListener("click", () => switchBoard(tab.dataset.board));
+    tab.addEventListener("dblclick", () => renameBoard(tab.dataset.board));
+  });
+}
+function switchBoard(id) {
+  if (id === state.activeBoardId) return;
+  state.activeBoardId = id;
+  selectedNodeId = null; selectedEdgeId = null; pendingConnect = null; tempLine = null;
+  viewportEl.classList.remove("connecting");
+  setStatus(DEFAULT_STATUS);
+  zCounter = Math.max(10, ...board().nodes.map((n) => n.z || 1));
+  renderAll(); save(true);
+}
+function newBoard() {
+  const name = prompt("新画板名称：", "画板 " + (state.boards.length + 1));
+  if (name === null) return;
+  const b = makeBoard(name.trim() || "未命名画板");
+  state.boards.push(b);
+  switchBoard(b.id);
+  toast("已新建画板「" + b.name + "」");
+}
+function renameBoard(id) {
+  const b = state.boards.find((x) => x.id === (id || state.activeBoardId));
+  if (!b) return;
+  const name = prompt("重命名画板：", b.name);
+  if (name === null || !name.trim()) return;
+  b.name = name.trim();
+  renderTabs(); renderInspector(); save(true);
+}
+function deleteBoard() {
+  if (state.boards.length <= 1) { toast("至少保留一个画板"); return; }
+  const b = board();
+  if (!confirm("删除画板「" + b.name + "」？其中的 " + b.nodes.length +
+               " 个节点将一并删除，此操作不可恢复。")) return;
+  state.boards = state.boards.filter((x) => x.id !== b.id);
+  state.activeBoardId = state.boards[0].id;
+  selectedNodeId = null; selectedEdgeId = null; pendingConnect = null; tempLine = null;
+  renderAll(); save(true);
+  toast("画板已删除");
+}
+
+/* ---------------- 导入 / 导出 ---------------- */
+function download(filename, text, mime) {
+  const blob = new Blob([text], { type: mime || "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 800);
+}
+function safeFilename(name) {
+  return String(name || "画板").replace(/[\\/:*?"<>|]/g, "-").trim() || "画板";
+}
+function exportBoardJson() {
+  const payload = {
+    app: "infinite-canvas", version: 1,
+    exportedAt: new Date().toISOString(), board: board()
+  };
+  download(safeFilename(board().name) + ".json",
+    JSON.stringify(payload, null, 2), "application/json;charset=utf-8");
+  toast("已导出画板 JSON");
+}
+function importBoardJson(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(String(reader.result));
+      let raws = [];
+      if (data && data.board) raws = [data.board];
+      else if (data && Array.isArray(data.boards)) raws = data.boards;
+      else if (data && Array.isArray(data.nodes)) raws = [data];
+      const imported = raws.map(sanitizeBoard).filter(Boolean);
+      if (!imported.length) throw new Error("文件中没有可识别的画板数据");
+      imported.forEach((b) => {
+        b.id = uid(); // 避免与现有画板 id 冲突，作为新画板加入
+        if (state.boards.some((x) => x.name === b.name)) b.name += "（导入）";
+        state.boards.push(b);
+      });
+      state.activeBoardId = imported[0].id;
+      selectedNodeId = null; selectedEdgeId = null; pendingConnect = null; tempLine = null;
+      renderAll(); fitView(); save(true);
+      toast("已导入 " + imported.length + " 个画板");
+    } catch (err) {
+      toast("导入失败：" + err.message);
+    }
+  };
+  reader.onerror = () => toast("导入失败：文件读取出错");
+  reader.readAsText(file);
+}
+function exportPromptPack() {
+  const b = board(), shots = sortedShots();
+  const total = shots.reduce((sum, s) => sum + (parseFloat(s.fields.duration) || 0), 0);
+  const upstreamOf = (id) => b.edges.filter((e) => e.to === id)
+    .map((e) => nodeById(e.from)).filter(Boolean);
+  const lines = [];
+  lines.push("# 提示词任务包 · " + b.name, "");
+  lines.push("- 导出时间：" + new Date().toLocaleString("zh-CN"));
+  lines.push("- 分镜数量：" + shots.length + " 镜");
+  lines.push("- 总时长：" + fmtDuration(total));
+  lines.push("- 状态统计：" + STATUSES.map((s) =>
+    s + " " + shots.filter((x) => x.fields.status === s).length).join(" / "));
+  lines.push("");
+  if (!shots.length) lines.push("（当前画板还没有脚本分镜节点。）", "");
+  shots.forEach((s, i) => {
+    const f = s.fields;
+    lines.push("## 镜 " + (f.shotNo || (i + 1)) + " · " + s.title, "");
+    lines.push("- 时长：" + (f.duration ? f.duration + " 秒" : "未填写"));
+    lines.push("- 景别：" + (f.shotSize || "未填写"));
+    lines.push("- 运镜：" + (f.camera || "未填写"));
+    lines.push("- 状态：" + f.status);
+    const up = upstreamOf(s.id);
+    if (up.length) lines.push("- 上游依赖：" + up.map((u) =>
+      "「" + u.title + "」(" + NODE_TYPES[u.type].label + ")").join("、"));
+    if (s.body) lines.push("- 画面 / 剧情说明：" + s.body.replace(/\n/g, " "));
+    lines.push("");
+    lines.push("### 提示词", "", f.prompt || "（未填写）", "");
+    lines.push("### 禁止项", "", f.negative || "（未填写）", "");
+    lines.push("- 参考图顺序：" + (f.refOrder || "未填写"));
+    lines.push("- 台词：" + (f.dialogue || "（无）"));
+    lines.push("- 环境声：" + (f.ambience || "未填写"));
+    lines.push("- 验收点：" + (f.acceptance || "未填写"));
+    lines.push("- 一致性检查：" + (f.consistency || "未填写"));
+    lines.push("");
+  });
+  const others = b.nodes.filter((n) => n.type !== "storyboard");
+  if (others.length) {
+    lines.push("---", "", "## 附：画板其他节点", "");
+    others.forEach((n) => {
+      lines.push("### [" + NODE_TYPES[n.type].label + "] " + n.title, "");
+      lines.push(n.body || "（无正文）", "");
+    });
+  }
+  download(safeFilename(b.name) + "-提示词任务包.md",
+    lines.join("\n"), "text/markdown;charset=utf-8");
+  toast("已导出 Markdown 提示词任务包（" + shots.length + " 镜）");
+}
+
+/* ---------------- 初始化 ---------------- */
+function renderAll() {
+  renderTabs();
+  renderNodes();
+  $("#deleteEdgeBtn").style.display = selectedEdgeId ? "inline-block" : "none";
+  applyView();
+  renderInspector();
+  renderTimeline();
+}
+(function init() {
+  $("#paletteBtns").innerHTML = Object.keys(NODE_TYPES).map((type) => {
+    const t = NODE_TYPES[type];
+    return '<button class="add-node" data-add="' + type + '" title="' + esc(t.hint) + '">' +
+      '<span class="dot" style="background:' + t.color + '"></span>' +
+      '<span class="lab">' + t.label + '</span><span class="plus">＋</span></button>';
+  }).join("");
+  $("#paletteBtns").querySelectorAll("[data-add]").forEach((btn) =>
+    btn.addEventListener("click", () => addNode(btn.dataset.add)));
+  $("#newBoardBtn").addEventListener("click", newBoard);
+  $("#renameBoardBtn").addEventListener("click", () => renameBoard());
+  $("#deleteBoardBtn").addEventListener("click", deleteBoard);
+  $("#exportBtn").addEventListener("click", exportBoardJson);
+  $("#exportMdBtn").addEventListener("click", exportPromptPack);
+  $("#importBtn").addEventListener("click", () => $("#fileInput").click());
+  $("#fileInput").addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (file) importBoardJson(file);
+    e.target.value = "";
+  });
+  zCounter = Math.max(10, ...board().nodes.map((n) => n.z || 1));
+  renderAll();
+  if (state.fresh) { delete state.fresh; fitView(); save(true); }
+  else save(true);
+})();
+</script>
+</body>
+</html>
