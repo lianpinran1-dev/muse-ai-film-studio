@@ -3,6 +3,8 @@
 > AI 短片创作工作台：无限画布组织分镜，3D 摄影棚预演机位。
 > An open-source toolkit for planning AI short films — storyboard on an infinite canvas, rehearse camera moves in a 3D studio.
 
+**在线试用：https://lianpinran1-dev.github.io/muse-ai-film-studio/**
+
 这是一个面向 AI 视频创作者的开源工具集，由两个可独立运行的 Web 应用组成。它们最初是在 [Muse](https://muse.ai) 里为真实短片项目搭建的创作空间，现整理为不依赖任何平台、打开浏览器即可使用的独立版本。
 
 ## 两个应用
