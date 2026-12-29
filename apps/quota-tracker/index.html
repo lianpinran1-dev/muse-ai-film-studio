@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>额度进度条 · Quota Tracker — Muse Video Studio</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: #0e1116; color: #e6edf3; min-height: 100vh; padding: 32px 18px 48px; display:flex; flex-direction:column; align-items:center; }
+  main { width: 760px; max-width: 94vw; }
+  h1 { font-size: 26px; margin-bottom: 6px; }
+  .sub { color:#8b949e; line-height:1.7; margin-bottom:24px; font-size:14.5px; }
+  .card { background:#161b22; border:1px solid #30363d; border-radius:14px; padding:20px 22px; margin-bottom:16px; }
+  .row { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:8px; }
+  .label { font-size:16px; font-weight:600; }
+  .value { color:#8b949e; font-size:13.5px; text-align:right; }
+  .pct { color:#58a6ff; font-weight:700; }
+  .bar { height:14px; background:#21262d; border-radius:999px; overflow:hidden; }
+  .fill { height:100%; background:linear-gradient(90deg,#1f6feb,#58a6ff); border-radius:999px; transition:width .2s; }
+  .fill.big { background:linear-gradient(90deg,#238636,#3fb950); }
+  .unknown { height:14px; border-radius:999px; background:repeating-linear-gradient(45deg,#30363d 0 10px,#21262d 10px 20px); border:1px solid #30363d; }
+  .note { color:#6e7681; font-size:12.5px; margin-top:8px; line-height:1.6; }
+  .segments { display:flex; gap:6px; }
+  .seg { flex:1; height:14px; border-radius:4px; background:#1f6feb; border:1px solid #30363d; }
+  fieldset { border:1px solid #30363d; border-radius:14px; padding:16px 20px 20px; }
+  legend { color:#8b949e; font-size:13px; padding:0 6px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
+  label.f { display:block; font-size:13px; color:#8b949e; }
+  input { width:100%; margin-top:5px; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:8px; padding:8px 10px; font-size:14px; }
+  footer { color:#6e7681; font-size:12.5px; margin-top:10px; line-height:1.7; }
+</style>
+</head>
+<body>
+<main>
+  <h1>视频额度进度条 · Quota Tracker</h1>
+  <p class="sub">把 AI 视频生成的几条额度线和拍摄进度量化成进度条：订阅周额度、额外额度、单次请求上限、滚动窗口额度、项目完成进度。数字在下方改，保存在你自己的浏览器里（localStorage），页面预置的是通用演示数据。</p>
+
+  <div class="card">
+    <div class="row"><span class="label" id="pName">拍摄进度</span><span class="value"><span id="pDone">0</span> / <span id="pTotal">0</span> 条 · 还剩 <span id="pLeft">0</span> 条 · 至少再 <span id="pBatch">0</span> 个批次</span></div>
+    <div class="bar"><div class="fill big" id="pBar" style="width:0%"></div></div>
+    <div class="row" style="margin-top:6px"><span class="value">完成度</span><span class="pct" id="pPct">0%</span></div>
+  </div>
+
+  <div class="card">
+    <div class="row"><span class="label">订阅周额度</span><span class="value">已用 <span class="pct" id="wPctTxt">0%</span> · 重置：<span id="wResetTxt"></span></span></div>
+    <div class="bar"><div class="fill" id="wBar" style="width:0%"></div></div>
+  </div>
+
+  <div class="card">
+    <div class="row"><span class="label">额外额度</span><span class="value">已用 <span class="pct" id="xPctTxt">0%</span> · 剩余约 <span id="xLeftTxt"></span></span></div>
+    <div class="bar"><div class="fill" id="xBar" style="width:0%"></div></div>
+  </div>
+
+  <div class="card">
+    <div class="row"><span class="label">单次请求上限</span><span class="value"><span id="bTxt"></span> 条 / 次（满格 = 上限）</span></div>
+    <div class="segments" id="bSegs"></div>
+    <p class="note">单个请求/批次内「已生成 + 生成中」达到上限就会被拒，开新批次重新计数——这和周额度是两条线。</p>
+  </div>
+
+  <div class="card">
+    <div class="row"><span class="label">滚动窗口额度（如近 7 天）</span><span class="value">总数未公布 · 逐条滑出恢复</span></div>
+    <div class="unknown"></div>
+    <p class="note">这类额度多数平台不公布总条数，不要硬画满格：旧生成逐条滑出窗口后逐条腾出，删除本地文件不会退额度，服务繁忙的失败提交不占额度。</p>
+  </div>
+
+  <fieldset>
+    <legend>改成你的数字（演示数据，仅保存在本机浏览器）</legend>
+    <div class="grid">
+      <label class="f">项目名<input id="inName" type="text"></label>
+      <label class="f">全片总条数<input id="inTotal" type="number" min="0"></label>
+      <label class="f">已完成条数<input id="inDone" type="number" min="0"></label>
+      <label class="f">单次上限（条）<input id="inBatch" type="number" min="1"></label>
+      <label class="f">周额度已用 %<input id="inWeekly" type="number" min="0" max="100"></label>
+      <label class="f">周额度重置时间<input id="inReset" type="text"></label>
+      <label class="f">额外额度已用 %<input id="inExtra" type="number" min="0" max="100"></label>
+      <label class="f">额外额度剩余<input id="inExtraLeft" type="text"></label>
+    </div>
+  </fieldset>
+
+  <footer>演示数据：示例项目《清晨的车站》共 12 条、已完成 5 条，仅作展示，请替换成你自己的数字。本工具不联网、不上传任何数据。</footer>
+</main>
+<script>
+  var KEY = "muse-video-studio-quota-tracker-v1";
+  var demo = { name: "示例短片《清晨的车站》", total: 12, done: 5, batch: 6, weekly: 20, reset: "下周一 20:00", extra: 10, extraLeft: "—" };
+  var s;
+  try { s = JSON.parse(localStorage.getItem(KEY)) || demo; } catch (e) { s = demo; }
+  var $ = function (id) { return document.getElementById(id); };
+  function render() {
+    var total = Math.max(0, +s.total || 0), done = Math.min(Math.max(0, +s.done || 0), total || 0);
+    var pct = total ? Math.round(done / total * 100) : 0;
+    var batch = Math.max(1, +s.batch || 1);
+    $("pName").textContent = (s.name || "拍摄进度") + " · 拍摄进度";
+    $("pDone").textContent = done; $("pTotal").textContent = total;
+    $("pLeft").textContent = total - done;
+    $("pBatch").textContent = Math.ceil((total - done) / batch);
+    $("pBar").style.width = pct + "%"; $("pPct").textContent = pct + "%";
+    $("wBar").style.width = (+s.weekly || 0) + "%"; $("wPctTxt").textContent = (+s.weekly || 0) + "%";
+    $("wResetTxt").textContent = s.reset || "—";
+    $("xBar").style.width = (+s.extra || 0) + "%"; $("xPctTxt").textContent = (+s.extra || 0) + "%";
+    $("xLeftTxt").textContent = s.extraLeft || "—";
+    $("bTxt").textContent = batch;
+    var seg = ""; for (var i = 0; i < batch; i++) seg += '<div class="seg"></div>';
+    $("bSegs").innerHTML = seg;
+  }
+  function bind(id, key, num) {
+    var el = $(id); el.value = s[key];
+    el.addEventListener("input", function () { s[key] = num ? +el.value : el.value; try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} render(); });
+  }
+  bind("inName", "name"); bind("inTotal", "total", 1); bind("inDone", "done", 1);
+  bind("inBatch", "batch", 1); bind("inWeekly", "weekly", 1); bind("inReset", "reset");
+  bind("inExtra", "extra", 1); bind("inExtraLeft", "extraLeft");
+  render();
+</script>
+</body>
+</html>

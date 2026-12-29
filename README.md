@@ -1,4 +1,4 @@
-# Muse AI Film Studio
+# Muse Video Studio · Muse 视频生成工作台
 
 > 解决 Muse AI 视频**前后一致性**与**单一场景镜头调度统一性**的创作工作台：无限画布锁定人物、场景与分镜，3D 摄影棚统一机位调度。
 > A toolkit for consistent AI video generation in Muse — lock characters, scenes and storyboards on an infinite canvas, and unify camera direction for a single scene in a 3D studio.
@@ -17,7 +17,7 @@
 
 ![3D 摄影棚 · 田间小径](docs/screenshots/3d-studio.png)
 
-## 两个应用
+## 三个应用
 
 ### 1. 无限画布 · Infinite Canvas
 
@@ -32,6 +32,18 @@
 - 分镜节点结构化字段：镜号、时长、景别、运镜、提示词、禁止项、参考图顺序、台词、环境声、状态、验收点、一致性检查
 - 底部时间线按片序排列镜头并统计总时长
 - 导出 / 导入画板 JSON；导出 Markdown 提示词任务包，方便逐镜生成与验收
+
+### 3. 额度进度条 · Quota Tracker
+
+`apps/quota-tracker/index.html`
+
+把 AI 视频生成的额度与拍摄进度量化成进度条，开拍前先算清楚还够拍几条：
+
+- 拍摄进度大进度条：总条数 / 已完成 / 还剩 / 按单次上限至少还需几个批次
+- 订阅周额度、额外额度两条百分比进度条，带重置时间
+- 单次请求上限用分段格表示，和周额度分开算
+- 滚动窗口额度（如近 7 天）用条纹不确定条表示：总数未公布、逐条滑出恢复、删文件不退额度
+- 所有数字可在页面下方修改，只保存在使用者自己的浏览器里（localStorage），预置通用演示数据
 
 ### 2. 3D 摄影棚 · 3D Studio
 
@@ -60,6 +72,7 @@ cd muse-ai-film-studio
 python3 -m http.server 8000
 # 然后访问 http://localhost:8000/apps/infinite-canvas/
 #         http://localhost:8000/apps/3d-studio/
+#         http://localhost:8000/apps/quota-tracker/
 ```
 
 ## 仓库结构
@@ -68,7 +81,8 @@ python3 -m http.server 8000
 muse-ai-film-studio/
 ├── apps/
 │   ├── infinite-canvas/   # 无限画布（单文件应用）
-│   └── 3d-studio/         # 3D 摄影棚（单文件应用）
+│   ├── 3d-studio/         # 3D 摄影棚（单文件应用）
+│   └── quota-tracker/     # 额度进度条（单文件应用）
 ├── docs/                  # 设计说明与使用文档
 ├── README.md
 └── LICENSE
