@@ -1,7 +1,7 @@
 # Muse AI Film Studio
 
-> AI 短片创作工作台：无限画布组织分镜，3D 摄影棚预演机位。
-> An open-source toolkit for planning AI short films — storyboard on an infinite canvas, rehearse camera moves in a 3D studio.
+> 解决 Muse AI 视频**前后一致性**与**单一场景镜头调度统一性**的创作工作台：无限画布锁定人物、场景与分镜，3D 摄影棚统一机位调度。
+> A toolkit for consistent AI video generation in Muse — lock characters, scenes and storyboards on an infinite canvas, and unify camera direction for a single scene in a 3D studio.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Online Demo](https://img.shields.io/badge/demo-online-brightgreen.svg)](https://lianpinran1-dev.github.io/muse-ai-film-studio/)
@@ -9,7 +9,7 @@
 
 **在线试用：https://lianpinran1-dev.github.io/muse-ai-film-studio/**
 
-这是一个面向 AI 视频创作者的开源工具集，由两个可独立运行的 Web 应用组成。它们最初是在 [Muse](https://muse.ai) 里为真实短片项目搭建的创作空间，现整理为不依赖任何平台、打开浏览器即可使用的独立版本。
+这是一个面向 Muse AI 视频创作者的开源工具集，专门解决两个最头疼的问题：**前后一致性**——逐镜生成时人物长相、服装、场景道具容易漂移，前一镜和后一镜对不上；**单一场景镜头调度统一性**——同一个场景拍多个镜头时，机位、轴线、焦段和运镜缺乏统一规划，剪到一起就穿帮。它们最初是在 [Muse](https://muse.ai) 里为真实短片项目搭建的创作空间，现整理为不依赖任何平台、打开浏览器即可使用的独立版本。
 
 ## 界面预览
 
@@ -76,7 +76,15 @@ muse-ai-film-studio/
 
 ## 为什么做这个
 
-AI 视频生成越来越强，但「生成之前」的规划环节一直缺工具：分镜散落在文档和聊天记录里，机位全靠脑补，逐镜提示词没有统一格式，验收时无从对照。这套工具把导演的工作台搬进浏览器——先在画布上把每一镜想清楚，再在 3D 摄影棚里把机位预演一遍，最后导出结构化提示词任务包逐镜生成。
+用 Muse 逐镜生成 AI 视频时，最容易翻车的是两件事：
+
+1. **前后一致性**：每一镜单独生成，人物长相、发型服装、场景陈设、道具位置都可能悄悄变化，观众一眼看出穿帮。
+2. **单一场景镜头调度统一性**：同一场戏切多个镜头时，如果机位、轴线、焦段、运镜方向没有统一规划，镜头之间空间关系混乱，剪辑时接不上。
+
+这套工具的做法是把「生成之前」做扎实：
+
+- **无限画布锁一致性**：角色、场景、分镜、提示词、禁止项、参考图顺序、验收点和一致性检查全部结构化写死在一块画布上，每镜生成前对照、生成后逐项验收，人物和场景不再漂移。
+- **3D 摄影棚统调度**：先把单一场景搭成可多角度观看的 3D 摄影棚，统一规划每个镜头的机位、焦段与运镜路径，预演通过再逐镜生成，同一场景的镜头天然成组、轴线统一。
 
 ## 路线图与贡献
 
