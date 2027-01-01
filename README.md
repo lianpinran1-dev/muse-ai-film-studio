@@ -1,4 +1,4 @@
-# Muse Video Studio · Muse 视频生成工作台
+# BetterMuse
 
 > 解决 Muse AI 视频**前后一致性**与**单一场景镜头调度统一性**的创作工作台：无限画布锁定人物、场景与分镜，3D 摄影棚统一机位调度。
 > A toolkit for consistent AI video generation in Muse — lock characters, scenes and storyboards on an infinite canvas, and unify camera direction for a single scene in a 3D studio.
