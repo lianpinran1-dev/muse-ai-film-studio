@@ -3,113 +3,177 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>额度进度条 · Quota Tracker — Muse Video Studio</title>
+<title>项目进度条 · Project Tracker — Muse Video Studio</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: #0e1116; color: #e6edf3; min-height: 100vh; padding: 32px 18px 48px; display:flex; flex-direction:column; align-items:center; }
-  main { width: 760px; max-width: 94vw; }
-  h1 { font-size: 26px; margin-bottom: 6px; }
-  .sub { color:#8b949e; line-height:1.7; margin-bottom:24px; font-size:14.5px; }
-  .card { background:#161b22; border:1px solid #30363d; border-radius:14px; padding:20px 22px; margin-bottom:16px; }
-  .row { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:8px; }
-  .label { font-size:16px; font-weight:600; }
-  .value { color:#8b949e; font-size:13.5px; text-align:right; }
-  .pct { color:#58a6ff; font-weight:700; }
-  .bar { height:14px; background:#21262d; border-radius:999px; overflow:hidden; }
-  .fill { height:100%; background:linear-gradient(90deg,#1f6feb,#58a6ff); border-radius:999px; transition:width .2s; }
-  .fill.big { background:linear-gradient(90deg,#238636,#3fb950); }
-  .unknown { height:14px; border-radius:999px; background:repeating-linear-gradient(45deg,#30363d 0 10px,#21262d 10px 20px); border:1px solid #30363d; }
-  .note { color:#6e7681; font-size:12.5px; margin-top:8px; line-height:1.6; }
-  .segments { display:flex; gap:6px; }
-  .seg { flex:1; height:14px; border-radius:4px; background:#1f6feb; border:1px solid #30363d; }
-  fieldset { border:1px solid #30363d; border-radius:14px; padding:16px 20px 20px; }
-  legend { color:#8b949e; font-size:13px; padding:0 6px; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
-  label.f { display:block; font-size:13px; color:#8b949e; }
-  input { width:100%; margin-top:5px; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:8px; padding:8px 10px; font-size:14px; }
-  footer { color:#6e7681; font-size:12.5px; margin-top:10px; line-height:1.7; }
+  :root{
+    --bg:#0e1116; --surface:#161b22; --surface2:#1c2330; --text:#e6edf3; --muted:#8b949e;
+    --border:rgba(255,255,255,.12); --accent:#58a6ff; --accent-soft:rgba(88,166,255,.14); --ok:#3fb950;
+    --shadow:0 1px 2px rgba(0,0,0,.35),0 8px 24px rgba(0,0,0,.28);
+    --sp1:4px; --sp2:8px; --sp3:12px; --sp4:16px; --sp5:24px; --sp6:32px;
+    --radius:20px; --radius-in:8px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-padding-top:24px}
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-variant-numeric:tabular-nums}
+  .layout{display:flex;gap:var(--sp5);max-width:1180px;margin:0 auto;padding:var(--sp6) var(--sp4) 48px;align-items:flex-start}
+  /* ---- sidebar: sticky, collapsible rail ---- */
+  nav.sidenav{position:sticky;top:24px;z-index:10;flex:0 0 68px;width:68px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:var(--sp3);transition:width .25s ease,flex-basis .25s ease}
+  nav.sidenav.open{flex-basis:232px;width:232px}
+  .sidenav .toggle{width:100%;min-height:44px;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:var(--radius-in);cursor:pointer;font-size:15px;margin-bottom:var(--sp3)}
+  .sidenav a{display:flex;align-items:center;gap:var(--sp3);min-height:44px;padding:var(--sp2) var(--sp3);color:var(--muted);text-decoration:none;border-radius:var(--radius-in);white-space:nowrap;overflow:hidden}
+  .sidenav a .nm,.sidenav a .pc{display:none}
+  nav.sidenav.open a .nm{display:block;flex:1;overflow:hidden;text-overflow:ellipsis}
+  nav.sidenav.open a .pc{display:block}
+  .sidenav a.active{background:var(--accent-soft);color:var(--text);box-shadow:inset 3px 0 0 var(--accent);font-weight:600}
+  .sidenav a:hover{background:var(--surface2)}
+  .sidenav a:focus-visible,.toggle:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .sidenav .pick{margin-top:var(--sp4);border-top:1px solid var(--border);padding-top:var(--sp3);display:none}
+  nav.sidenav.open .pick{display:block}
+  .pick h3{font-size:13px;color:var(--muted);margin-bottom:var(--sp2)}
+  .pick label{display:flex;align-items:center;gap:var(--sp2);min-height:44px;font-size:13.5px;cursor:pointer}
+  .pick .hint{font-size:12px;color:#f85149;min-height:16px}
+  main{flex:1;min-width:0}
+  h1{font-size:26px;text-wrap:balance;margin-bottom:var(--sp2)}
+  .sub{color:var(--muted);line-height:1.7;margin-bottom:var(--sp5);font-size:14.5px;text-wrap:pretty}
+  section.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px var(--sp5);margin-bottom:var(--sp4);box-shadow:var(--shadow);scroll-margin-top:24px}
+  .row{display:flex;justify-content:space-between;align-items:baseline;gap:var(--sp3);margin-bottom:var(--sp2)}
+  .name{font-size:16.5px;font-weight:600;text-wrap:balance}
+  .value{color:var(--muted);font-size:13.5px;text-align:right}
+  .pct{color:var(--accent);font-weight:700}
+  .bar{height:14px;background:#21262d;border-radius:999px;overflow:hidden}
+  .fill{height:100%;background:linear-gradient(90deg,#1f6feb,#58a6ff);border-radius:999px}
+  .fill.done{background:linear-gradient(90deg,#238636,#3fb950)}
+  .note{color:#6e7681;font-size:12.5px;margin-top:var(--sp2);line-height:1.6}
+  .endbtn{min-height:44px;padding:0 var(--sp4);background:transparent;color:var(--muted);border:1px solid var(--border);border-radius:var(--radius-in);cursor:pointer;font-size:13.5px;flex:0 0 auto}
+  .endbtn:hover{color:#f85149;border-color:#f85149}
+  .confirm{display:none;margin-top:var(--sp3);background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-in);padding:var(--sp3) var(--sp4);font-size:14px}
+  .confirm.show{display:flex;gap:var(--sp3);align-items:center;flex-wrap:wrap}
+  .confirm button{min-height:44px;padding:0 var(--sp4);border-radius:var(--radius-in);border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer}
+  .confirm .yes{border-color:#f85149;color:#f85149}
+  .restore{min-height:44px;padding:0 var(--sp4);background:transparent;color:var(--muted);border:1px solid var(--border);border-radius:var(--radius-in);cursor:pointer;font-size:13px}
+  details.done-group{margin-top:var(--sp6);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:var(--sp4) var(--sp5);box-shadow:var(--shadow)}
+  details.done-group summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+  .homebox{background:var(--surface2);border:1px dashed var(--border);border-radius:var(--radius);padding:var(--sp4) var(--sp5);margin-bottom:var(--sp5)}
+  .homebox h2{font-size:15px;margin-bottom:var(--sp3)}
+  footer{color:#6e7681;font-size:12.5px;margin-top:var(--sp4);line-height:1.7}
+  @media (max-width:900px){
+    .layout{flex-direction:column;padding-top:0}
+    nav.sidenav{top:0;width:100%;flex:none;display:flex;flex-wrap:wrap;gap:var(--sp2);border-radius:0 0 var(--radius) var(--radius)}
+    nav.sidenav .toggle{width:auto;margin:0}
+    .sidenav a .nm{display:block}.sidenav a .pc{display:none}
+    nav.sidenav .pick{display:none!important}
+    section.card{scroll-margin-top:132px}
+  }
 </style>
 </head>
 <body>
-<main>
-  <h1>视频额度进度条 · Quota Tracker</h1>
-  <p class="sub">把 AI 视频生成的几条额度线和拍摄进度量化成进度条：订阅周额度、额外额度、单次请求上限、滚动窗口额度、项目完成进度。数字在下方改，保存在你自己的浏览器里（localStorage），页面预置的是通用演示数据。</p>
-
-  <div class="card">
-    <div class="row"><span class="label" id="pName">拍摄进度</span><span class="value"><span id="pDone">0</span> / <span id="pTotal">0</span> 条 · 还剩 <span id="pLeft">0</span> 条 · 至少再 <span id="pBatch">0</span> 个批次</span></div>
-    <div class="bar"><div class="fill big" id="pBar" style="width:0%"></div></div>
-    <div class="row" style="margin-top:6px"><span class="value">完成度</span><span class="pct" id="pPct">0%</span></div>
-  </div>
-
-  <div class="card">
-    <div class="row"><span class="label">订阅周额度</span><span class="value">已用 <span class="pct" id="wPctTxt">0%</span> · 重置：<span id="wResetTxt"></span></span></div>
-    <div class="bar"><div class="fill" id="wBar" style="width:0%"></div></div>
-  </div>
-
-  <div class="card">
-    <div class="row"><span class="label">额外额度</span><span class="value">已用 <span class="pct" id="xPctTxt">0%</span> · 剩余约 <span id="xLeftTxt"></span></span></div>
-    <div class="bar"><div class="fill" id="xBar" style="width:0%"></div></div>
-  </div>
-
-  <div class="card">
-    <div class="row"><span class="label">单次请求上限</span><span class="value"><span id="bTxt"></span> 条 / 次（满格 = 上限）</span></div>
-    <div class="segments" id="bSegs"></div>
-    <p class="note">单个请求/批次内「已生成 + 生成中」达到上限就会被拒，开新批次重新计数——这和周额度是两条线。</p>
-  </div>
-
-  <div class="card">
-    <div class="row"><span class="label">滚动窗口额度（如近 7 天）</span><span class="value">总数未公布 · 逐条滑出恢复</span></div>
-    <div class="unknown"></div>
-    <p class="note">这类额度多数平台不公布总条数，不要硬画满格：旧生成逐条滑出窗口后逐条腾出，删除本地文件不会退额度，服务繁忙的失败提交不占额度。</p>
-  </div>
-
-  <fieldset>
-    <legend>改成你的数字（演示数据，仅保存在本机浏览器）</legend>
-    <div class="grid">
-      <label class="f">项目名<input id="inName" type="text"></label>
-      <label class="f">全片总条数<input id="inTotal" type="number" min="0"></label>
-      <label class="f">已完成条数<input id="inDone" type="number" min="0"></label>
-      <label class="f">单次上限（条）<input id="inBatch" type="number" min="1"></label>
-      <label class="f">周额度已用 %<input id="inWeekly" type="number" min="0" max="100"></label>
-      <label class="f">周额度重置时间<input id="inReset" type="text"></label>
-      <label class="f">额外额度已用 %<input id="inExtra" type="number" min="0" max="100"></label>
-      <label class="f">额外额度剩余<input id="inExtraLeft" type="text"></label>
+<div class="layout">
+  <nav class="sidenav" id="sidenav" aria-label="项目导航">
+    <button class="toggle" id="navToggle" aria-label="展开或收起侧边栏">☰</button>
+    <div id="navLinks"></div>
+    <div class="pick">
+      <h3>起始界面展示（最多 3 个）</h3>
+      <div id="pickList"></div>
+      <div class="hint" id="pickHint"></div>
     </div>
-  </fieldset>
+  </nav>
+  <main>
+    <h1>项目进度条 · Project Tracker</h1>
+    <p class="sub">把多个创作项目的进度量化成进度条集中看管：侧边栏跟随滚动、点开式展开；每张卡可直接「结束项目」归入已完成组；还能勾选哪些项目放上起始界面。所有状态只存你自己的浏览器（localStorage），下面是通用演示数据。</p>
 
-  <footer>演示数据：示例项目《清晨的车站》共 12 条、已完成 5 条，仅作展示，请替换成你自己的数字。本工具不联网、不上传任何数据。</footer>
-</main>
+    <div class="homebox">
+      <h2>起始界面预览（按左侧勾选）</h2>
+      <div id="homePreview"></div>
+    </div>
+
+    <div id="activeList"></div>
+
+    <section class="card" id="quota">
+      <div class="row"><span class="name">视频额度速览（演示）</span><span class="value">周额度已用 <span class="pct">35%</span> · 额外额度已用 <span class="pct">12%</span></span></div>
+      <div class="bar"><div class="fill" style="width:35%"></div></div>
+      <p class="note">额度与项目进度是两条线：这里只做速览，项目进度以上面的卡为准。</p>
+    </section>
+
+    <details class="done-group" id="doneGroup">
+      <summary>已完成 · <span id="doneCount">0</span> 个项目</summary>
+      <div id="doneList" style="margin-top:16px"></div>
+    </details>
+
+    <footer>Muse Video Studio · Muse 视频生成工作台 — 项目进度条（通用版，演示数据）</footer>
+  </main>
+</div>
 <script>
-  var KEY = "muse-video-studio-quota-tracker-v1";
-  var demo = { name: "示例短片《清晨的车站》", total: 12, done: 5, batch: 6, weekly: 20, reset: "下周一 20:00", extra: 10, extraLeft: "—" };
-  var s;
-  try { s = JSON.parse(localStorage.getItem(KEY)) || demo; } catch (e) { s = demo; }
-  var $ = function (id) { return document.getElementById(id); };
-  function render() {
-    var total = Math.max(0, +s.total || 0), done = Math.min(Math.max(0, +s.done || 0), total || 0);
-    var pct = total ? Math.round(done / total * 100) : 0;
-    var batch = Math.max(1, +s.batch || 1);
-    $("pName").textContent = (s.name || "拍摄进度") + " · 拍摄进度";
-    $("pDone").textContent = done; $("pTotal").textContent = total;
-    $("pLeft").textContent = total - done;
-    $("pBatch").textContent = Math.ceil((total - done) / batch);
-    $("pBar").style.width = pct + "%"; $("pPct").textContent = pct + "%";
-    $("wBar").style.width = (+s.weekly || 0) + "%"; $("wPctTxt").textContent = (+s.weekly || 0) + "%";
-    $("wResetTxt").textContent = s.reset || "—";
-    $("xBar").style.width = (+s.extra || 0) + "%"; $("xPctTxt").textContent = (+s.extra || 0) + "%";
-    $("xLeftTxt").textContent = s.extraLeft || "—";
-    $("bTxt").textContent = batch;
-    var seg = ""; for (var i = 0; i < batch; i++) seg += '<div class="seg"></div>';
-    $("bSegs").innerHTML = seg;
+  // 通用演示数据（虚构项目，与任何真实项目无关）
+  var DEMO = [
+    {id:'station', name:'短片《清晨的车站》', pct:68, status:'生成中 · 17/25 镜', note:'还剩 8 镜，约 2 个批次。'},
+    {id:'trailer', name:'预告片动态分镜', pct:45, status:'制作中 · 14/31 镜', note:'旁白稿已定版，配音进行中。'},
+    {id:'game',    name:'小游戏原型', pct:30, status:'可玩原型 · 1 个关卡', note:'核心玩法跑通，美术替换中。'},
+    {id:'chars',   name:'角色设定集', pct:100, status:'已完成 · 12/12 张', note:'三视图与表情表齐全。'},
+    {id:'music',   name:'音乐素材库', pct:100, status:'已完成 · 40 首', note:'已按场景分类归档，许可登记完毕。'}
+  ];
+  var store = {
+    get:function(k,d){ try{ var v=localStorage.getItem('pt-'+k); return v?JSON.parse(v):d; }catch(e){ return d; } },
+    set:function(k,v){ try{ localStorage.setItem('pt-'+k, JSON.stringify(v)); }catch(e){} }
+  };
+  var ended = store.get('ended', {});           // {id:true} 本页手动结束的项目
+  var picks = store.get('picks', ['station','trailer']); // 起始界面展示
+  var navOpen = store.get('navOpen', false);
+
+  function isDone(p){ return p.pct>=100 || !!ended[p.id]; }
+  function effPct(p){ return isDone(p)?100:p.pct; }
+
+  function cardHTML(p, inDone){
+    var btns = inDone
+      ? (ended[p.id] ? '<button class="restore" data-restore="'+p.id+'">恢复</button>' : '')
+      : '<button class="endbtn" data-end="'+p.id+'">结束项目</button>';
+    return '<section class="card" id="proj-'+p.id+'">'
+      + '<div class="row"><span class="name">'+p.name+'</span>'+btns+'</div>'
+      + '<div class="row"><span class="value">'+(isDone(p)?'已完成':p.status)+'</span><span class="pct">'+effPct(p)+'%</span></div>'
+      + '<div class="bar"><div class="fill'+(isDone(p)?' done':'')+'" style="width:'+effPct(p)+'%"></div></div>'
+      + (p.note?'<p class="note">'+p.note+'</p>':'')
+      + (inDone?'':'<div class="confirm" id="cf-'+p.id+'"><span>确定结束这个项目？结束后会移到已完成组。</span><button class="yes" data-yes="'+p.id+'">确认结束</button><button data-no="'+p.id+'">取消</button></div>')
+      + '</section>';
   }
-  function bind(id, key, num) {
-    var el = $(id); el.value = s[key];
-    el.addEventListener("input", function () { s[key] = num ? +el.value : el.value; try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} render(); });
+  function render(){
+    var act = DEMO.filter(function(p){return !isDone(p);});
+    var don = DEMO.filter(isDone);
+    document.getElementById('activeList').innerHTML = act.map(function(p){return cardHTML(p,false);}).join('') || '<p class="note">进行中的项目都结束了。</p>';
+    document.getElementById('doneList').innerHTML = don.map(function(p){return cardHTML(p,true);}).join('');
+    document.getElementById('doneCount').textContent = don.length;
+    // sidebar
+    document.getElementById('navLinks').innerHTML =
+      act.map(function(p){return '<a href="#proj-'+p.id+'"><span>'+p.name.replace(/《|》/g,'').charAt(0)+'</span><span class="nm">'+p.name+'</span><span class="pc">'+p.pct+'%</span></a>';}).join('')
+      + '<a href="#quota"><span>额</span><span class="nm">额度速览</span></a>'
+      + '<a href="#doneGroup" id="navDone"><span>完</span><span class="nm">已完成</span><span class="pc">'+don.length+' 个</span></a>';
+    // picker
+    document.getElementById('pickList').innerHTML = DEMO.map(function(p){
+      return '<label><input type="checkbox" data-pick="'+p.id+'"'+(picks.indexOf(p.id)>=0?' checked':'')+'> '+p.name+'<span style="color:var(--muted)">'+(picks.indexOf(p.id)>=0?' · 开':' · 关')+'</span></label>';
+    }).join('');
+    // home preview
+    var show = picks.map(function(id){return DEMO.filter(function(p){return p.id===id;})[0];}).filter(Boolean).slice(0,3);
+    if(!show.length) show = [DEMO[0]];
+    document.getElementById('homePreview').innerHTML = show.map(function(p){
+      return '<div class="row"><span>'+p.name+'</span><span class="pct">'+effPct(p)+'%</span></div><div class="bar" style="margin-bottom:12px"><div class="fill'+(isDone(p)?' done':'')+'" style="width:'+effPct(p)+'%"></div></div>';
+    }).join('') + '<p class="note">已完成 '+don.length+' 个项目</p>';
+    bind();
   }
-  bind("inName", "name"); bind("inTotal", "total", 1); bind("inDone", "done", 1);
-  bind("inBatch", "batch", 1); bind("inWeekly", "weekly", 1); bind("inReset", "reset");
-  bind("inExtra", "extra", 1); bind("inExtraLeft", "extraLeft");
-  render();
+  function bind(){
+    document.querySelectorAll('[data-end]').forEach(function(b){ b.onclick=function(){ document.getElementById('cf-'+b.dataset.end).classList.add('show'); }; });
+    document.querySelectorAll('[data-no]').forEach(function(b){ b.onclick=function(){ document.getElementById('cf-'+b.dataset.no).classList.remove('show'); }; });
+    document.querySelectorAll('[data-yes]').forEach(function(b){ b.onclick=function(){ ended[b.dataset.yes]=true; store.set('ended',ended); render(); }; });
+    document.querySelectorAll('[data-restore]').forEach(function(b){ b.onclick=function(){ delete ended[b.dataset.restore]; store.set('ended',ended); render(); }; });
+    document.querySelectorAll('[data-pick]').forEach(function(c){ c.onchange=function(){
+      var id=c.dataset.pick;
+      if(c.checked){ if(picks.length>=3){ c.checked=false; document.getElementById('pickHint').textContent='已选满 3 个，先取消一个再选。'; return; } picks.push(id); }
+      else { picks = picks.filter(function(x){return x!==id;}); }
+      document.getElementById('pickHint').textContent=''; store.set('picks',picks); render();
+    }; });
+    var nd=document.getElementById('navDone'); if(nd){ nd.onclick=function(){ document.getElementById('doneGroup').open=true; }; }
+  }
+  var nav=document.getElementById('sidenav');
+  function applyNav(){ nav.classList.toggle('open', !!navOpen); }
+  document.getElementById('navToggle').onclick=function(){ navOpen=!navOpen; store.set('navOpen',navOpen); applyNav(); };
+  applyNav(); render();
 </script>
 </body>
 </html>
